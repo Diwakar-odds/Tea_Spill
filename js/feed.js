@@ -28,17 +28,17 @@ export const Feed = {
         <button class="daily-challenge-btn" data-action="new-spill">Accept Challenge →</button>
       </div>
 
-      <div class="feed-header">
-        <h1 class="feed-title">Tea Feed</h1>
-        <p class="feed-subtitle">The freshest spills from campuses across India</p>
-      </div>
-
-      <!-- Sort Tabs -->
-      <div class="feed-tabs" id="feed-tabs">
-        <button class="feed-tab ${this.currentSort === 'trending' ? 'active' : ''}" data-sort="trending">🔥 Trending</button>
-        <button class="feed-tab ${this.currentSort === 'hot' ? 'active' : ''}" data-sort="hot">🌶️ Hot</button>
-        <button class="feed-tab ${this.currentSort === 'new' ? 'active' : ''}" data-sort="new">✨ New</button>
-        <button class="feed-tab ${this.currentSort === 'top' ? 'active' : ''}" data-sort="top">🏆 Top</button>
+      <div class="feed-header" style="display: flex; justify-content: space-between; align-items: flex-end;">
+        <div>
+          <h1 class="feed-title">Tea Feed</h1>
+          <p class="feed-subtitle">The freshest spills from campuses across India</p>
+        </div>
+        <select class="feed-sort-select" id="feed-sort-select" style="margin-bottom: 2px; padding: 6px 12px; border-radius: var(--radius-full); border: 1px solid var(--border-subtle); background: var(--bg-elevated); color: var(--text-primary); font-weight: 600; outline: none; font-family: inherit; font-size: 0.85rem; cursor: pointer;">
+          <option value="trending" ${this.currentSort === 'trending' ? 'selected' : ''}>🔥 Trending</option>
+          <option value="hot" ${this.currentSort === 'hot' ? 'selected' : ''}>🌶️ Hot</option>
+          <option value="new" ${this.currentSort === 'new' ? 'selected' : ''}>✨ New</option>
+          <option value="top" ${this.currentSort === 'top' ? 'selected' : ''}>🏆 Top</option>
+        </select>
       </div>
 
       <!-- Category Filter -->
@@ -113,17 +113,21 @@ export const Feed = {
             <div class="spill-avatar">${displayAvatar}</div>
             <div>
               <div class="spill-author">${Utils.escapeHtml(displayAlias)}</div>
-              <div class="spill-time">${spill.timeAgo || 'Just now'}${spill.selfDestruct ? ' · ⏱️' : ''}</div>
+              <div class="spill-time">
+                ${spill.timeAgo || 'Just now'} 
+                ${spill.selfDestruct ? ' · ⏱️' : ''}
+                ${(() => {
+                  const items = [];
+                  if (college) items.push(`🏫 ${Utils.escapeHtml(college.name)}`);
+                  else if (spill.collegeName) items.push(`🏫 ${Utils.escapeHtml(spill.collegeName)}`);
+                  if (category) items.push(`${category.emoji} ${category.name}`);
+                  return items.length ? ' · ' + items.join(' | ') : '';
+                })()}
+              </div>
             </div>
           </div>
           <div class="spill-temp ${temp.class}">${temp.label}</div>
         </div>
-
-        ${(() => {
-          const cName = college ? college.name : (spill.collegeName || 'Unknown College');
-          return `<span class="spill-college-tag">🏫 ${Utils.escapeHtml(cName)}</span>`;
-        })()}
-        ${category ? `<span class="spill-card-category">${category.emoji} ${category.name}</span>` : ''}
 
         <h3 class="spill-card-title">${Utils.escapeHtml(spill.title)}</h3>
         <p class="spill-card-body">${Utils.escapeHtml(spill.body)}</p>
@@ -135,45 +139,62 @@ export const Feed = {
         ` : ''}
 
         <div class="spill-card-footer" onclick="event.stopPropagation();">
-          <div class="reaction-summary-strip">
-            ${REACTIONS.map(r => `
-              <span class="reaction-stat ${currentReactionId === r.id ? 'active' : ''}">
-                <span>${r.emoji}</span>
-                <span>${Utils.formatNumber(spill.reactions?.[r.id] || 0)}</span>
-              </span>
-            `).join('')}
-          </div>
+          <div class="post-action-row compact-actions">
+            <div class="action-group-left">
+              <button class="post-action-btn reaction-main-btn ${currentReactionId ? 'active' : ''}"
+                      data-action="react-primary"
+                      onmousedown="Feed.onReactionPressStart(event, '${spill.id}')"
+                      onmouseup="Feed.onReactionPressEnd()"
+                      onmouseleave="Feed.onReactionPressCancel()"
+                      ontouchstart="Feed.onReactionPressStart(event, '${spill.id}')"
+                      ontouchend="Feed.onReactionPressEnd()"
+                      ontouchcancel="Feed.onReactionPressCancel()"
+                      onclick="Feed.handleReactionTap(event, '${spill.id}')"
+                      ondblclick="Feed.selectReaction(event, '${spill.id}', 'sip')">
+                <span class="post-action-icon" style="font-size: 1.4rem;">${currentReaction ? currentReaction.emoji : '🤍'}</span>
+              </button>
+              ${Utils.totalReactions(spill.reactions) > 0 ? `
+                <span style="font-size: 0.9rem; font-weight: 600; cursor: pointer; color: var(--text-secondary);" onclick="Feed.handleReactionTap(event, '${spill.id}')">
+                  ${(() => {
+                      const topEmojis = Object.entries(spill.reactions || {})
+                        .filter(([k,v]) => v > 0)
+                        .sort((a,b) => b[1]-a[1])
+                        .slice(0, 3)
+                        .map(([id]) => {
+                           const r = typeof REACTIONS !== 'undefined' ? REACTIONS.find(r=>r.id===id) : null;
+                           if (r) return r.emoji;
+                           if (id==='sip') return '☕';
+                           if (id==='fire') return '🔥';
+                           if (id==='shook') return '😱';
+                           if (id==='dead') return '💀';
+                           if (id==='cap') return '🧢';
+                           return '☕';
+                        })
+                        .join('');
+                      return topEmojis + ' ' + Utils.formatNumber(Utils.totalReactions(spill.reactions));
+                  })()}
+                </span>
+              ` : `
+                <span style="font-size: 0.9rem; font-weight: 500; color: var(--text-tertiary); cursor: pointer;" onclick="Feed.handleReactionTap(event, '${spill.id}')">React</span>
+              `}
+            </div>
 
-          <div class="post-action-row">
-            <button class="post-action-btn reaction-main-btn ${currentReactionId ? 'active' : ''}"
-                    data-action="react-primary"
-                    onmousedown="Feed.onReactionPressStart(event, '${spill.id}')"
-                    onmouseup="Feed.onReactionPressEnd()"
-                    onmouseleave="Feed.onReactionPressCancel()"
-                    ontouchstart="Feed.onReactionPressStart(event, '${spill.id}')"
-                    ontouchend="Feed.onReactionPressEnd()"
-                    ontouchcancel="Feed.onReactionPressCancel()"
-                    onclick="Feed.handleReactionTap(event, '${spill.id}')">
-              <span class="post-action-icon">${currentReaction ? currentReaction.emoji : '🤍'}</span>
-              <span>${currentReaction ? currentReaction.label : 'React'}</span>
-            </button>
+            <div class="action-group-right">
+              <button class="post-action-btn" onclick="event.stopPropagation(); App.navigate('reader', '${spill.id}')" aria-label="Comment">
+                <span class="post-action-icon" style="font-size: 1.4rem;">💬</span>
+              </button>
 
-            <button class="post-action-btn" onclick="event.stopPropagation(); App.navigate('reader', '${spill.id}')">
-              <span class="post-action-icon">💬</span>
-              <span>Comment</span>
-            </button>
+              <button class="post-action-btn" onclick="Feed.shareSpill(event, '${spill.id}')" aria-label="Share">
+                <span class="post-action-icon" style="font-size: 1.4rem;">📤</span>
+              </button>
 
-            <button class="post-action-btn" onclick="Feed.shareSpill(event, '${spill.id}')">
-              <span class="post-action-icon">📤</span>
-              <span>Share</span>
-            </button>
-
-            <button class="post-action-btn post-action-more-btn ${isMenuOpen ? 'active' : ''}"
-                    data-action="open-more-menu"
-                    onclick="Feed.togglePostMenu(event, '${spill.id}')"
-                    aria-label="More actions">
-              <span class="post-action-icon">⋯</span>
-            </button>
+              <button class="post-action-btn post-action-more-btn ${isMenuOpen ? 'active' : ''}"
+                      data-action="open-more-menu"
+                      onclick="Feed.togglePostMenu(event, '${spill.id}')"
+                      aria-label="More actions">
+                <span class="post-action-icon" style="font-size: 1.4rem;">⋯</span>
+              </button>
+            </div>
           </div>
 
           <div class="reaction-picker ${isPickerOpen ? 'open' : ''}" onclick="event.stopPropagation();">
@@ -483,14 +504,13 @@ export const Feed = {
   },
 
   _bindTabs() {
-    document.getElementById('feed-tabs').addEventListener('click', (e) => {
-      const tab = e.target.closest('.feed-tab');
-      if (!tab || !tab.dataset.sort) return;
-      document.querySelectorAll('#feed-tabs .feed-tab').forEach(t => t.classList.remove('active'));
-      tab.classList.add('active');
-      this.currentSort = tab.dataset.sort;
-      this._renderSpills();
-    });
+    const sortSelect = document.getElementById('feed-sort-select');
+    if (sortSelect) {
+      sortSelect.addEventListener('change', (e) => {
+        this.currentSort = e.target.value;
+        this._renderSpills();
+      });
+    }
 
     document.getElementById('feed-category-filter').addEventListener('click', (e) => {
       const tab = e.target.closest('.feed-tab');
@@ -506,6 +526,23 @@ export const Feed = {
     document.querySelectorAll('#feed-list .spill-card').forEach(card => {
       card.addEventListener('click', () => {
         App.navigate('reader', card.dataset.spillId);
+      });
+      card.addEventListener('dblclick', (e) => {
+        if (e.target.closest('.post-action-row') || e.target.closest('.reaction-picker')) return;
+        Feed.selectReaction(e, card.dataset.spillId, 'sip');
+        
+        const pop = document.createElement('div');
+        pop.textContent = '☕';
+        pop.style.position = 'fixed';
+        pop.style.left = \`\${e.clientX}px\`;
+        pop.style.top = \`\${e.clientY}px\`;
+        pop.style.transform = 'translate(-50%, -50%)';
+        pop.style.fontSize = '3rem';
+        pop.style.zIndex = '9999';
+        pop.style.pointerEvents = 'none';
+        pop.style.animation = 'floatUp 0.8s ease-out forwards';
+        document.body.appendChild(pop);
+        setTimeout(() => pop.remove(), 800);
       });
     });
 

@@ -4,6 +4,8 @@
 
 'use strict';
 
+import { ALIASES_ADJECTIVES, ALIASES_NOUNS, ALIAS_EMOJIS } from './data.js';
+
 export const Utils = {
   /**
    * Generate a unique ID with prefix.

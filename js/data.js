@@ -37,16 +37,16 @@ const REACTIONS = [
   { id: "cap", emoji: "🧢", label: "Cap" }
 ];
 
-const ALIASES_ADJECTIVES = [
+export const ALIASES_ADJECTIVES = [
   "Shadow","Midnight","Phantom","Silent","Cosmic","Neon","Velvet","Electric",
   "Mystic","Crystal","Stealth","Golden","Silver","Crimson","Azure","Frosty",
   "Thunder","Wild","Secret","Dark","Pixel","Turbo","Lucky","Chill","Savage"
 ];
-const ALIASES_NOUNS = [
+export const ALIASES_NOUNS = [
   "Chai","Ghost","Panther","Ninja","Phoenix","Tiger","Falcon","Cobra","Raven",
   "Wolf","Bear","Dragon","Eagle","Owl","Viper","Hawk","Fox","Lion","Shark","Storm"
 ];
-const ALIAS_EMOJIS = ["👻","🐱","🦊","🐺","🦅","🐍","🦉","🔮","⚡","🌙","🎭","🕶️","🥷","🐉","🦁"];
+export const ALIAS_EMOJIS = ["👻","🐱","🦊","🐺","🦅","🐍","🦉","🔮","⚡"," 🌙","🎭","🕶️","🥷","🐉","🦁"];
 
 const DAILY_CHALLENGES = [
   "What's the most unbelievable thing that happened in your college this week?",
