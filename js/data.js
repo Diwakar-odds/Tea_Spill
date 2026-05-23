@@ -822,3 +822,4 @@ const MOCK_CHANNELS = buildMockChannels();
 
 // Seed page and group community spills (20 each) into global mock feed.
 MOCK_SPILLS.push(...buildCommunitySpills(MOCK_PAGES, MOCK_GROUPS));
+export { MOCK_SPILLS, MOCK_PAGES, MOCK_GROUPS, MOCK_CHANNELS };

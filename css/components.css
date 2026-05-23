@@ -248,6 +248,24 @@ select option {
   color: var(--text-secondary) !important;
 }
 .checkbox-label input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--amber);
+}
+
+/* ─── Input A11y & Validation ─── */
+input:focus-visible, textarea:focus-visible, button:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+input.input-error, textarea.input-error {
+  border-color: var(--rose) !important;
+  background-color: rgba(225, 29, 72, 0.05) !important;
+}
+input.input-error:focus-visible {
+  outline-color: var(--rose);
+}
+
   width: 18px;
   height: 18px;
   accent-color: var(--amber);

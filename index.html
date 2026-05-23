@@ -7,7 +7,7 @@
   <meta name="description" content="Anonymously spill and read the hottest campus gossip from 350+ colleges across India. Confessions, placement stories, hostel drama, and more." />
   <meta name="keywords" content="tea spill, college gossip, anonymous, campus stories, India, confessions, placement" />
   <meta name="author" content="Tea Spill" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self'; frame-src 'self';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self'; frame-src 'self';" />
 
   <!-- Open Graph -->
   <meta property="og:title" content="Tea Spill ☕ — India's Campus Gossip Platform" />
@@ -20,7 +20,6 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
   
   <!-- Theme Manager (Must run here to prevent flashes) -->
-  <script src="js/theme.js"></script>
 
   <style>
     /* ════════════════════════════════════════════
@@ -1002,37 +1001,6 @@
     </div>
   </footer>
 
-  <script>
-    // Navbar scroll effect
-    window.addEventListener('scroll', () => {
-      document.getElementById('navbar').classList.toggle('scrolled', window.scrollY > 50);
-    });
-
-    // Mobile menu
-    document.getElementById('mobile-menu-btn').addEventListener('click', () => {
-      document.getElementById('mobile-menu').classList.add('open');
-    });
-    document.getElementById('mobile-menu-close').addEventListener('click', closeMobileMenu);
-    function closeMobileMenu() {
-      document.getElementById('mobile-menu').classList.remove('open');
-    }
-
-    // Animate elements on scroll
-    const observer = new IntersectionObserver((entries) => {
-      entries.forEach(entry => {
-        if (entry.isIntersecting) {
-          entry.target.style.opacity = '1';
-          entry.target.style.transform = 'translateY(0)';
-        }
-      });
-    }, { threshold: 0.1 });
-
-    document.querySelectorAll('.feature-card, .step, .sample-card, .college-chip').forEach(el => {
-      el.style.opacity = '0';
-      el.style.transform = 'translateY(30px)';
-      el.style.transition = 'opacity 0.6s ease, transform 0.6s ease';
-      observer.observe(el);
-    });
-  </script>
+  <script type="module" src="/src/main.js"></script>
 </body>
 </html>

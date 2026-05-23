@@ -5,7 +5,7 @@
 
 'use strict';
 
-const Admin = {
+export const Admin = {
   _tab: 'pending',
 
   _safe(value, fallback = '—') {

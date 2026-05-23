@@ -6,7 +6,7 @@
 
 'use strict';
 
-const Reader = {
+export const Reader = {
   currentSpillId: null,
   reactionPickerOpen: false,
   moreMenuOpen: false,

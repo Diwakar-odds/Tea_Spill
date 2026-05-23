@@ -6,7 +6,7 @@
 
 'use strict';
 
-const Profile = {
+export const Profile = {
 
   async render() {
     const page = document.getElementById('page-profile');

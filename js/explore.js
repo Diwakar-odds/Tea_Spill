@@ -6,7 +6,7 @@
 
 'use strict';
 
-const Explore = {
+export const Explore = {
 
   render() {
     const page = document.getElementById('page-explore');

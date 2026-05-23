@@ -65,7 +65,7 @@ const SPILL_TEMPLATES = [
   }
 ];
 
-const Spill = {
+export const Spill = {
   selectedCategory: null,
   _selectedMediaFiles: [],
   _previewObjectUrls: [],

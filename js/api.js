@@ -5,7 +5,7 @@
 
 'use strict';
 
-const API = {
+export const API = {
   SUPABASE_URL: '',
   SUPABASE_KEY: '',
   ALLOW_INSECURE_DB_FALLBACK: false,

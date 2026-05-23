@@ -6,7 +6,7 @@
 
 'use strict';
 
-const College = {
+export const College = {
 
   render() {
     const page = document.getElementById('page-colleges');

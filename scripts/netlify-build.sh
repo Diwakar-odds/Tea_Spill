@@ -17,13 +17,16 @@ cat > runtime-config.js <<EOF
 window.TEA_SPILL_CONFIG = {
   SUPABASE_URL: "$supabase_url",
   SUPABASE_KEY: "$supabase_key",
-  GOOGLE_CLIENT_ID: "$google_client_id",
   ALLOW_INSECURE_DB_FALLBACK: false
 };
 EOF
 
-if [[ -z "$supabase_url_raw" || -z "$supabase_key_raw" || -z "$google_client_id_raw" ]]; then
+if [[ -z "$supabase_url_raw" || -z "$supabase_key_raw" ]]; then
   echo "[netlify-build] Warning: One or more runtime variables are empty. App may fall back to local mode."
 fi
 
 echo "[netlify-build] runtime-config.js generated."
+
+echo "[netlify-build] Running Vite build..."
+npm install
+npm run build

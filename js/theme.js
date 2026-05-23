@@ -7,7 +7,7 @@
 
 'use strict';
 
-const Theme = {
+export const Theme = {
   current: 'dark',
 
   init() {

@@ -4,7 +4,7 @@
 
 'use strict';
 
-const Utils = {
+export const Utils = {
   /**
    * Generate a unique ID with prefix.
    * @returns {string}

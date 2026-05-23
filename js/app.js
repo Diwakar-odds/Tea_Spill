@@ -12,7 +12,7 @@ const ONBOARDING_EMOJIS = [
   '🦋','🌸','🎧','🎮','🧊','💎','🪐','🫧'
 ];
 
-const App = {
+export const App = {
   currentPage: 'feed',
   previousPage: 'feed',
   history: [],

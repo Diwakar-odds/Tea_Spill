@@ -4,9 +4,13 @@
   "description": "",
   "main": "runtime-config.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "config:runtime": "node scripts/generate-runtime-config.mjs",
-    "mobile:prepare": "npm run config:runtime && node scripts/prepare-mobile-web.mjs",
+    "mobile:prepare": "npm run config:runtime && npx vite build --outDir dist-mobile --emptyOutDir",
     "mobile:icons:ensure": "node scripts/ensure-android-icons.mjs",
     "mobile:copy": "npm run mobile:prepare && npm run mobile:icons:ensure && node scripts/run-capacitor.mjs hosted copy android",
     "mobile:copy:local": "npm run mobile:prepare && npm run mobile:icons:ensure && node scripts/run-capacitor.mjs local copy android",
@@ -36,7 +40,10 @@
   "devDependencies": {
     "@capacitor/android": "^8.3.0",
     "@capacitor/cli": "^8.3.0",
-    "@capacitor/core": "^8.3.0"
+    "@capacitor/core": "^8.3.0",
+    "happy-dom": "^20.9.0",
+    "vite": "^8.0.14",
+    "vitest": "^4.1.7"
   },
   "dependencies": {
     "@capacitor/app": "^8.1.0",

@@ -6,7 +6,7 @@
 
 'use strict';
 
-const Pages = {
+export const Pages = {
 
   /* ═══════ PAGES ═══════ */
 

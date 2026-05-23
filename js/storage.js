@@ -4,7 +4,9 @@
 
 'use strict';
 
-const Storage = {
+import { MOCK_SPILLS } from './data.js';
+
+export const Storage = {
   PREFIX: 'teaspill_',
   _jsonColleges: [],
   _jsonLoaded: false,

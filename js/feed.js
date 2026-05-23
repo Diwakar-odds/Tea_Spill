@@ -6,7 +6,7 @@
 
 'use strict';
 
-const Feed = {
+export const Feed = {
   currentSort: 'trending',
   currentCategory: 'all',
   activeReactionPickerSpillId: null,
