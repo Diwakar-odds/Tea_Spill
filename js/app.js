@@ -65,12 +65,12 @@ const App = {
         }
 
         if (!session) {
-          // User isn't logged in — show Google sign-in
-          const googleLoginReady = await API.signInWithGoogle();
-          if (!googleLoginReady) {
+          // User isn't logged in — show login screen
+          const loginReady = await API.showLoginScreen();
+          if (!loginReady) {
             // Sign-in could not even render (missing config, no Supabase connection).
             // Show a blocking login-required screen instead of entering the app.
-            console.warn('[App] Google sign-in unavailable. Showing login-required screen.');
+            console.warn('[App] Login screen unavailable. Showing login-required screen.');
             this._showLoginRequiredScreen();
           }
           // Do NOT enter the app — stay on the login/login-required screen.
@@ -429,7 +429,7 @@ const App = {
   },
 
   /**
-   * Show a blocking "login required" screen when Google sign-in can't render.
+   * Show a blocking "login required" screen when login screen can't render.
    * This prevents the app from entering with stale local data.
    */
   _showLoginRequiredScreen() {

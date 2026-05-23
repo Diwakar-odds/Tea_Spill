@@ -6,12 +6,10 @@
   <title>Tea Spill ☕ — India's Campus Gossip Platform</title>
   <meta name="description" content="Anonymously spill and read the hottest campus gossip from colleges across India. Tea Spill — where every sip counts." />
   <meta name="keywords" content="tea spill, college gossip, anonymous, campus stories, India" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co https://accounts.google.com https://www.googleapis.com https://spill-wise.netlify.app https://cdn.jsdelivr.net; frame-src 'self' https://accounts.google.com;" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co https://spill-wise.netlify.app https://cdn.jsdelivr.net; frame-src 'self';" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <!-- Google Identity Services -->
-  <script src="https://accounts.google.com/gsi/client" async defer></script>
   
   <!-- Supabase SDK -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -34,17 +32,9 @@
     </div>
   </div>
 
-  <!-- ═══════════ GOOGLE LOGIN SCREEN ═══════════ -->
+  <!-- ═══════════ LOGIN SCREEN ═══════════ -->
   <div id="login-screen" class="onboarding hidden">
-    <div class="onboarding-card" style="text-align: center; padding: 40px 30px;">
-      <div style="font-size:3rem;margin-bottom:12px">☕</div>
-      <h1 style="font-size:1.8rem;font-weight:900;margin-bottom:10px;background:var(--gradient-primary);-webkit-background-clip:text;-webkit-text-fill-color:transparent">Join the Tea Spill</h1>
-      <p style="color:var(--text-tertiary);font-size:0.9rem;margin-bottom:30px">Sign up with your student email, or log in if you're already verified.</p>
-      
-      <div style="display:flex; justify-content:center;">
-        <div id="google-btn-container"></div>
-      </div>
-    </div>
+    <!-- UI dynamically injected by API.showLoginScreen() -->
   </div>
 
   <!-- ═══════════ ONBOARDING / SIGN-IN ═══════════ -->

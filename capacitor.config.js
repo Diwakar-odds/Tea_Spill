@@ -6,12 +6,8 @@ const config = {
     cleartext: false,
     allowNavigation: [
       'spill-wise.netlify.app',
-      '*.supabase.co',
-      'accounts.google.com',
-      'www.googleapis.com'
-    ],
-    // Override user-agent so Google OAuth doesn't block with 403 disallowed_useragent.
-    overrideUserAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Mobile Safari/537.36'
+      '*.supabase.co'
+    ]
   }
 };
 
