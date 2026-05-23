@@ -4,6 +4,8 @@
 
 'use strict';
 
+import { CATEGORIES, DAILY_CHALLENGES } from './data.js';
+
 import { ALIASES_ADJECTIVES, ALIASES_NOUNS, ALIAS_EMOJIS } from './data.js';
 
 export const Utils = {

@@ -6,6 +6,8 @@
 
 'use strict';
 
+import { CATEGORIES } from './data.js';
+
 const SPILL_TEMPLATES = [
   {
     id: 'confession',

@@ -6,6 +6,8 @@
 
 'use strict';
 
+import { CATEGORIES } from './data.js';
+
 export const Explore = {
 
   render() {

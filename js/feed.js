@@ -6,6 +6,8 @@
 
 'use strict';
 
+import { CATEGORIES } from './data.js';
+
 export const Feed = {
   currentSort: 'trending',
   currentCategory: 'all',

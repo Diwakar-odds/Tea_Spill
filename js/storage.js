@@ -125,13 +125,16 @@ export const Storage = {
 
   getSpills() {
     if (this._spillsCache) return this._spillsCache;
-    const stored = this.get('spills');
-    if (!stored || stored.length === 0) {
-      this.set('spills', MOCK_SPILLS);
-      this._spillsCache = [...MOCK_SPILLS];
-      return this._spillsCache;
-    }
-    this._spillsCache = stored;
+    const stored = this.get('spills') || [];
+    
+    // Always merge mock spills with whatever is in storage
+    const allSpills = [...stored];
+    const storedIds = new Set(stored.map(s => s.id));
+    MOCK_SPILLS.forEach(m => {
+      if (!storedIds.has(m.id)) allSpills.push(m);
+    });
+    
+    this._spillsCache = allSpills;
     return this._spillsCache;
   },
 
