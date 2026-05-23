@@ -1,6 +1,6 @@
 import '../runtime-config.js';
 import { Utils } from '../js/utils.js';
-import { Api } from '../js/api.js';
+import { API } from '../js/api.js';
 import { Storage } from '../js/storage.js';
 import { App } from '../js/app.js';
 import { Feed } from '../js/feed.js';
@@ -17,7 +17,7 @@ import { MOCK_PAGES, MOCK_GROUPS, MOCK_CHANNELS } from '../js/data.js';
 
 // Globalizing for inline onclick handlers to remain functional without rewritten templates
 window.Utils = Utils;
-window.API = Api; // Because it was exported as Api
+window.API = API;
 window.Storage = Storage;
 window.App = App;
 window.Feed = Feed;
