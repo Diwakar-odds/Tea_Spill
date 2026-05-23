@@ -85,12 +85,23 @@ export const Feed = {
     let html = spillsToRender.map(spill => this._spillCard(spill)).join('');
     if (spills.length > (this.limit || 50)) {
       html += `
-        <div style="text-align: center; padding: var(--space-xl) 0;">
-          <button class="btn btn-secondary" onclick="Feed.loadMore()">Load More Tea ☕</button>
+        <div id="feed-load-more" style="text-align: center; padding: var(--space-xl) 0; color: var(--text-muted);">
+          Loading more tea... ☕
         </div>
       `;
     }
     list.innerHTML = html;
+
+    const loadMoreEl = document.getElementById('feed-load-more');
+    if (loadMoreEl) {
+      if (this._observer) this._observer.disconnect();
+      this._observer = new IntersectionObserver((entries) => {
+        if (entries[0].isIntersecting) {
+          this.loadMore();
+        }
+      }, { rootMargin: '400px' });
+      this._observer.observe(loadMoreEl);
+    }
     this._bindCards();
   },
 
@@ -540,29 +551,6 @@ export const Feed = {
   },
 
   _bindCards() {
-    document.querySelectorAll('#feed-list .spill-card').forEach(card => {
-      card.addEventListener('click', () => {
-        App.navigate('reader', card.dataset.spillId);
-      });
-      card.addEventListener('dblclick', (e) => {
-        if (e.target.closest('.post-action-row') || e.target.closest('.reaction-picker')) return;
-        Feed.selectReaction(e, card.dataset.spillId, 'sip');
-        
-        const pop = document.createElement('div');
-        pop.textContent = '☕';
-        pop.style.position = 'fixed';
-        pop.style.left = \`\${e.clientX}px\`;
-        pop.style.top = \`\${e.clientY}px\`;
-        pop.style.transform = 'translate(-50%, -50%)';
-        pop.style.fontSize = '3rem';
-        pop.style.zIndex = '9999';
-        pop.style.pointerEvents = 'none';
-        pop.style.animation = 'floatUp 0.8s ease-out forwards';
-        document.body.appendChild(pop);
-        setTimeout(() => pop.remove(), 800);
-      });
-    });
-
     if (!this._globalDismissBound) {
       document.addEventListener('click', (e) => {
         let shouldRender = false;

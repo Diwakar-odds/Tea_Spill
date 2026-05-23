@@ -148,12 +148,7 @@ export const Explore = {
       });
     });
 
-    // College leaderboard items
-    document.querySelectorAll('.leaderboard-item[data-college]').forEach(item => {
-      item.addEventListener('click', () => {
-        College.renderDetail(item.dataset.college);
-      });
-    });
+    // College leaderboard items already handled globally
 
     // Search
     const searchInput = document.getElementById('explore-search');
@@ -181,10 +176,6 @@ export const Explore = {
           ? results.slice(0, 10).map(s => Feed._spillCard(s)).join('')
           : `<div class="empty-state"><div class="empty-state-icon">🔍</div><div class="empty-state-title">No results for "${Utils.escapeHtml(q)}"</div></div>`;
 
-        // Bind search result cards
-        resultsList.querySelectorAll('.spill-card').forEach(card => {
-          card.addEventListener('click', () => App.navigate('reader', card.dataset.spillId));
-        });
       }, 300);
     });
   }

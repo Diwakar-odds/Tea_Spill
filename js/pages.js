@@ -132,12 +132,6 @@ export const Pages = {
   },
 
   _bindPageEvents(pages) {
-    document.querySelectorAll('#pages-grid .community-card').forEach(card => {
-      card.addEventListener('click', () => {
-        this.renderPageDetail(card.dataset.pageId);
-      });
-    });
-
     const search = document.getElementById('pages-search');
     if (search) {
       search.addEventListener('input', () => {
@@ -145,9 +139,6 @@ export const Pages = {
         const user = Storage.getUser();
         const filtered = q ? pages.filter(p => p.name.toLowerCase().includes(q) || p.desc.toLowerCase().includes(q)) : pages;
         document.getElementById('pages-grid').innerHTML = filtered.map(p => this._pageCard(p, user)).join('');
-        document.querySelectorAll('#pages-grid .community-card').forEach(card => {
-          card.addEventListener('click', () => this.renderPageDetail(card.dataset.pageId));
-        });
       });
     }
   },
@@ -189,7 +180,7 @@ export const Pages = {
         : 'var(--gradient-primary)';
 
     return `
-      <div class="community-card" data-group-id="${g.id}">
+      <div class="community-card" data-group-id="${g.id}" onclick="Pages.renderGroupDetail('${g.id}')">
         <div class="community-card-banner" style="background:${banner}"></div>
         <div class="community-card-body">
           <div class="community-card-icon">${g.icon}</div>
@@ -314,11 +305,6 @@ export const Pages = {
       </div>
     `;
 
-    // Bind spill cards
-    document.querySelectorAll('#group-spills-list .spill-card').forEach(card => {
-      card.addEventListener('click', () => App.navigate('reader', card.dataset.spillId));
-    });
-
     // Auto-scroll chat to bottom
     const chatBox = document.getElementById('group-chat-box');
     if (chatBox) chatBox.scrollTop = chatBox.scrollHeight;
@@ -357,12 +343,6 @@ export const Pages = {
   },
 
   _bindGroupEvents(groups) {
-    document.querySelectorAll('#groups-grid .community-card').forEach(card => {
-      card.addEventListener('click', () => {
-        this.renderGroupDetail(card.dataset.groupId);
-      });
-    });
-
     const search = document.getElementById('groups-search');
     if (search) {
       search.addEventListener('input', () => {
@@ -370,9 +350,6 @@ export const Pages = {
         const user = Storage.getUser();
         const filtered = q ? groups.filter(g => g.name.toLowerCase().includes(q)) : groups;
         document.getElementById('groups-grid').innerHTML = filtered.map(g => this._groupCard(g, user)).join('');
-        document.querySelectorAll('#groups-grid .community-card').forEach(card => {
-          card.addEventListener('click', () => this.renderGroupDetail(card.dataset.groupId));
-        });
       });
     }
   },
@@ -402,7 +379,7 @@ export const Pages = {
   _channelCard(c, user) {
     const isSub = user.subscribedChannels.includes(c.id);
     return `
-      <div class="community-card" data-channel-id="${c.id}">
+      <div class="community-card" data-channel-id="${c.id}" onclick="Pages.renderChannelDetail('${c.id}')">
         <div class="community-card-banner" style="background:linear-gradient(135deg,#7c3aed,#6d28d9)"></div>
         <div class="community-card-body">
           <div class="community-card-icon">${c.icon}</div>
@@ -509,10 +486,5 @@ export const Pages = {
   },
 
   _bindChannelEvents(channels) {
-    document.querySelectorAll('#channels-grid .community-card').forEach(card => {
-      card.addEventListener('click', () => {
-        this.renderChannelDetail(card.dataset.channelId);
-      });
-    });
   }
 };

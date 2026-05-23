@@ -644,6 +644,61 @@ export const App = {
         Spill.open();
         return;
       }
+
+      // spill card click
+      const spillCard = e.target.closest('.spill-card');
+      if (spillCard && !e.target.closest('button, .reaction-picker, .post-more-menu, a')) {
+        e.preventDefault();
+        this.navigate('reader', spillCard.dataset.spillId);
+        return;
+      }
+
+      // college card click
+      const collegeCard = e.target.closest('.college-card, .leaderboard-item[data-college]');
+      if (collegeCard && collegeCard.dataset.college) {
+        if (typeof College !== 'undefined') College.renderDetail(collegeCard.dataset.college);
+        return;
+      }
+
+      // community cards
+      const pageCard = e.target.closest('.community-card[data-page-id]');
+      if (pageCard && !e.target.closest('button')) {
+        if (typeof Pages !== 'undefined') Pages.renderPageDetail(pageCard.dataset.pageId);
+        return;
+      }
+      const groupCard = e.target.closest('.community-card[data-group-id]');
+      if (groupCard && !e.target.closest('button')) {
+        if (typeof Pages !== 'undefined') Pages.renderGroupDetail(groupCard.dataset.groupId);
+        return;
+      }
+      const channelCard = e.target.closest('.community-card[data-channel-id]');
+      if (channelCard && !e.target.closest('button')) {
+        if (typeof Pages !== 'undefined') Pages.renderChannelDetail(channelCard.dataset.channelId);
+        return;
+      }
+    });
+
+    // Delegated dblclick for spills
+    document.addEventListener('dblclick', (e) => {
+      const spillCard = e.target.closest('.spill-card');
+      if (spillCard && !e.target.closest('button, .post-action-row, .reaction-picker, .post-more-menu, a')) {
+        if (typeof Feed !== 'undefined') {
+          Feed.selectReaction(e, spillCard.dataset.spillId, 'sip');
+          
+          const pop = document.createElement('div');
+          pop.textContent = '☕';
+          pop.style.position = 'fixed';
+          pop.style.left = `${e.clientX}px`;
+          pop.style.top = `${e.clientY}px`;
+          pop.style.transform = 'translate(-50%, -50%)';
+          pop.style.fontSize = '3rem';
+          pop.style.zIndex = '9999';
+          pop.style.pointerEvents = 'none';
+          pop.style.animation = 'floatUp 0.8s ease-out forwards';
+          document.body.appendChild(pop);
+          setTimeout(() => pop.remove(), 800);
+        }
+      }
     });
 
     // Mobile menu toggle

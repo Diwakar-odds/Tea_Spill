@@ -96,16 +96,7 @@ export const College = {
       } else {
         grid.innerHTML = filtered.slice(0, 50).map(c => this._collegeCard(c, spills)).join('');
       }
-      this._bindCards();
     }, 200));
-  },
-
-  _bindCards() {
-    document.querySelectorAll('.college-card, .leaderboard-item[data-college]').forEach(card => {
-      card.addEventListener('click', () => {
-        this.renderDetail(card.dataset.college);
-      });
-    });
   },
 
   renderDetail(collegeId) {
@@ -174,16 +165,7 @@ export const College = {
         const filtered = dept === 'all' ? collegeSpills : collegeSpills.filter(s => s.department === dept);
         document.getElementById('college-spill-list').innerHTML =
           filtered.map(s => Feed._spillCard(s)).join('');
-        this._bindDetailCards();
       });
     }
-
-    this._bindDetailCards();
-  },
-
-  _bindDetailCards() {
-    document.querySelectorAll('#college-spill-list .spill-card').forEach(card => {
-      card.addEventListener('click', () => App.navigate('reader', card.dataset.spillId));
-    });
   }
 };

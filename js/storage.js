@@ -121,17 +121,22 @@ export const Storage = {
   },
 
   /* ─── Spills ─── */
+  _spillsCache: null,
 
   getSpills() {
+    if (this._spillsCache) return this._spillsCache;
     const stored = this.get('spills');
     if (!stored || stored.length === 0) {
       this.set('spills', MOCK_SPILLS);
-      return [...MOCK_SPILLS];
+      this._spillsCache = [...MOCK_SPILLS];
+      return this._spillsCache;
     }
-    return stored;
+    this._spillsCache = stored;
+    return this._spillsCache;
   },
 
   saveSpills(spills) { 
+    this._spillsCache = spills;
     this.set('spills', spills); 
   },
 
@@ -286,9 +291,13 @@ export const Storage = {
   },
 
   /* ─── Colleges ─── */
+  _customCollegesCache: null,
 
   getColleges() {
-    const custom = this.get('custom_colleges') || [];
+    if (!this._customCollegesCache) {
+      this._customCollegesCache = this.get('custom_colleges') || [];
+    }
+    const custom = this._customCollegesCache;
     const all = [...DEFAULT_COLLEGES, ...this._jsonColleges, ...custom];
     const seen = new Set();
     return all.filter(c => {
@@ -300,21 +309,35 @@ export const Storage = {
   },
 
   addCollege(college) {
-    const custom = this.get('custom_colleges') || [];
-    custom.push(college);
-    this.set('custom_colleges', custom);
+    if (!this._customCollegesCache) {
+      this._customCollegesCache = this.get('custom_colleges') || [];
+    }
+    this._customCollegesCache.push(college);
+    this.set('custom_colleges', this._customCollegesCache);
     return this.getColleges();
   },
 
   /* ─── Pages / Groups / Channels ─── */
+  _pagesCache: null,
+  _groupsCache: null,
+  _channelsCache: null,
 
-  getPages()    { return this.get('pages')    || [...MOCK_PAGES]; },
-  getGroups()   { return this.get('groups')   || [...MOCK_GROUPS]; },
-  getChannels() { return this.get('channels') || [...MOCK_CHANNELS]; },
+  getPages()    { 
+    if (!this._pagesCache) this._pagesCache = this.get('pages') || [...MOCK_PAGES]; 
+    return this._pagesCache; 
+  },
+  getGroups()   { 
+    if (!this._groupsCache) this._groupsCache = this.get('groups') || [...MOCK_GROUPS]; 
+    return this._groupsCache; 
+  },
+  getChannels() { 
+    if (!this._channelsCache) this._channelsCache = this.get('channels') || [...MOCK_CHANNELS]; 
+    return this._channelsCache; 
+  },
 
-  savePages(p)    { this.set('pages', p); },
-  saveGroups(g)   { this.set('groups', g); },
-  saveChannels(c) { this.set('channels', c); },
+  savePages(p)    { this._pagesCache = p; this.set('pages', p); },
+  saveGroups(g)   { this._groupsCache = g; this.set('groups', g); },
+  saveChannels(c) { this._channelsCache = c; this.set('channels', c); },
 
   _buildCollegeIdFromName(name) {
     const normalized = String(name || '')
