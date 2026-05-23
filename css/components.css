@@ -272,11 +272,6 @@ input.input-error:focus-visible {
   outline-color: var(--rose);
 }
 
-  width: 18px;
-  height: 18px;
-  accent-color: var(--amber);
-}
-
 /* ─── Form Actions ─── */
 .form-actions {
   display: flex;
