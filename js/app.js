@@ -545,24 +545,6 @@ export const App = {
     this.previousPage = this.currentPage;
     this.currentPage = page;
 
-    switch (page) {
-      case 'feed':       Feed.render();             break;
-      case 'explore':    Explore.render();           break;
-      case 'colleges':   College.render();           break;
-      case 'college-detail':
-        College.renderDetail(data);
-        return; // renderDetail manages page activation
-      case 'pages':      Pages.renderPages();        break;
-      case 'groups':     Pages.renderGroups();        break;
-      case 'channels':   Pages.renderChannels();      break;
-      case 'profile':    Profile.render();           break;
-      case 'reader':     Reader.render(data);        break;
-      case 'admin':      if(this.isAdmin) Admin.render(); break;
-      default:
-        Feed.render();
-        page = 'feed';
-    }
-
     this._showPage(page);
     this._setActiveNav(page);
 
@@ -572,6 +554,25 @@ export const App = {
 
     // Scroll to top
     window.scrollTo({ top: 0, behavior: 'smooth' });
+
+    setTimeout(() => {
+      switch (page) {
+        case 'feed':       Feed.render();             break;
+        case 'explore':    Explore.render();           break;
+        case 'colleges':   College.render();           break;
+        case 'college-detail':
+          College.renderDetail(data);
+          break; // renderDetail manages page activation
+        case 'pages':      Pages.renderPages();        break;
+        case 'groups':     Pages.renderGroups();        break;
+        case 'channels':   Pages.renderChannels();      break;
+        case 'profile':    Profile.render();           break;
+        case 'reader':     Reader.render(data);        break;
+        case 'admin':      if(this.isAdmin) Admin.render(); break;
+        default:
+          Feed.render();
+      }
+    }, 10);
   },
 
   /** Go back to the previous page. */

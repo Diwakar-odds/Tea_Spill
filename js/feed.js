@@ -11,12 +11,14 @@ export const Feed = {
   currentCategory: 'all',
   activeReactionPickerSpillId: null,
   activePostMenuSpillId: null,
+  limit: 50,
   _longPressTimer: null,
   _longPressTriggered: false,
   _longPressSpillId: null,
   _globalDismissBound: false,
 
   render() {
+    this.limit = 50;
     const page = document.getElementById('page-feed');
     const challenge = Utils.dailyChallenge();
 
@@ -67,7 +69,9 @@ export const Feed = {
     spills = Utils.filterByCategory(spills, this.currentCategory);
     spills = Utils.sortSpills(spills, this.currentSort);
 
-    if (spills.length === 0) {
+    const spillsToRender = spills.slice(0, this.limit || 50);
+
+    if (spillsToRender.length === 0) {
       list.innerHTML = `
         <div class="empty-state">
           <div class="empty-state-icon">☕</div>
@@ -78,8 +82,21 @@ export const Feed = {
       return;
     }
 
-    list.innerHTML = spills.map(spill => this._spillCard(spill)).join('');
+    let html = spillsToRender.map(spill => this._spillCard(spill)).join('');
+    if (spills.length > (this.limit || 50)) {
+      html += `
+        <div style="text-align: center; padding: var(--space-xl) 0;">
+          <button class="btn btn-secondary" onclick="Feed.loadMore()">Load More Tea ☕</button>
+        </div>
+      `;
+    }
+    list.innerHTML = html;
     this._bindCards();
+  },
+
+  loadMore() {
+    this.limit = (this.limit || 50) + 50;
+    this._renderSpills();
   },
 
   /**
