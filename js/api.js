@@ -113,9 +113,13 @@ const API = {
         if (signInError) {
           // If sign in fails, maybe they don't have an account, attempt to sign up
           if (signInError.message.includes('Invalid login credentials')) {
+             const redirectTo = window.location.origin + '/app.html';
              const { data: signUpData, error: signUpError } = await this.client.auth.signUp({
                 email,
-                password
+                password,
+                options: {
+                  emailRedirectTo: redirectTo
+                }
              });
              
              if (signUpError) {
