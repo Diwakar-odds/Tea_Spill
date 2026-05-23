@@ -13,7 +13,7 @@ import { Admin } from '../js/admin.js';
 import { Spill } from '../js/spill.js';
 import { College } from '../js/college.js';
 
-import { MOCK_PAGES, MOCK_GROUPS, MOCK_CHANNELS } from '../js/data.js';
+import { MOCK_PAGES, MOCK_GROUPS, MOCK_CHANNELS, CATEGORIES, DAILY_CHALLENGES, DEPARTMENTS, INDIAN_STATES } from '../js/data.js';
 
 // Globalizing for inline onclick handlers to remain functional without rewritten templates
 window.Utils = Utils;
@@ -33,6 +33,10 @@ window.College = College;
 window.MOCK_PAGES = MOCK_PAGES;
 window.MOCK_GROUPS = MOCK_GROUPS;
 window.MOCK_CHANNELS = MOCK_CHANNELS;
+window.CATEGORIES = CATEGORIES;
+window.DAILY_CHALLENGES = DAILY_CHALLENGES;
+window.DEPARTMENTS = DEPARTMENTS;
+window.INDIAN_STATES = INDIAN_STATES;
 
 import { initIndexAnimations } from './index-animations.js';
 
