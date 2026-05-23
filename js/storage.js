@@ -4,7 +4,7 @@
 
 'use strict';
 
-import { MOCK_SPILLS } from './data.js';
+import { MOCK_SPILLS, MOCK_PAGES, MOCK_GROUPS, MOCK_CHANNELS } from './data.js';
 
 export const Storage = {
   PREFIX: 'teaspill_',
@@ -268,8 +268,14 @@ export const Storage = {
         createdAt: new Date(r.created_at).getTime()
       }));
 
-      // Update local storage explicitly, including the empty state.
-      this.saveSpills(cloudSpills);
+      // Combine live spills and mock spills, ensuring no duplicates by ID
+      const allSpills = [...cloudSpills];
+      const liveIds = new Set(cloudSpills.map(s => s.id));
+      MOCK_SPILLS.forEach(m => {
+        if (!liveIds.has(m.id)) allSpills.push(m);
+      });
+      
+      this.saveSpills(allSpills);
 
       // Reconcile local user spill counters with canonical cloud data.
       const currentAuthId = await API.getCurrentUserId();
