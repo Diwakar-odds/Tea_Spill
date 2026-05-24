@@ -119,6 +119,12 @@
       <li><a href="#" data-navigate="channels" class="nav-link" id="nav-channels">
         <span class="nav-icon">📢</span><span class="nav-label">Channels</span>
       </a></li>
+      <li><a href="#" data-navigate="notifications" class="nav-link" id="nav-notifications">
+        <span class="nav-icon">🔔</span><span class="nav-label">Activity</span>
+      </a></li>
+      <li><a href="#" data-navigate="chat-inbox" class="nav-link" id="nav-chat-inbox">
+        <span class="nav-icon">💬</span><span class="nav-label">Messages</span>
+      </a></li>
       <li id="admin-nav-item" style="display:none;"><a href="#" data-navigate="admin" class="nav-link" id="nav-admin">
         <span class="nav-icon" style="filter:grayscale(0)">🛡️</span><span class="nav-label" style="color:var(--amber);font-weight:700">Verification</span>
       </a></li>
@@ -149,7 +155,10 @@
         <span class="logo-icon">☕</span>
         <span class="logo-text">Tea Spill</span>
       </div>
-      <button class="topbar-action" id="btn-new-spill-topbar" data-action="new-spill" aria-label="New Spill">✍️</button>
+      <div style="display:flex; gap:var(--space-xs);">
+        <button class="topbar-action" data-navigate="notifications" aria-label="Activity" style="font-size:1.2rem;">🔔</button>
+        <button class="topbar-action" id="btn-new-spill-topbar" data-action="new-spill" aria-label="New Spill">✍️</button>
+      </div>
     </header>
 
     <!-- PAGE CONTAINERS — only one visible at a time -->
@@ -162,6 +171,9 @@
     <div id="page-channels" class="page"></div>
     <div id="page-profile" class="page"></div>
     <div id="page-reader" class="page"></div>
+    <div id="page-notifications" class="page"></div>
+    <div id="page-chat-inbox" class="page"></div>
+    <div id="page-chat-thread" class="page" style="padding:0; max-width:800px;"></div>
     <div id="page-admin" class="page"></div>
   </main>
 
@@ -190,6 +202,22 @@
         <div class="form-group">
           <label for="spill-body">Spill it! 🍵</label>
           <textarea id="spill-body" placeholder="Don't hold back... spill everything..." rows="6" required></textarea>
+          
+          <!-- GIF Picker -->
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-gif-picker" style="margin-top: 8px;">GIF 🖼️</button>
+          <div id="gif-picker-container" class="hidden" style="margin-top: 8px; border: 1px solid var(--border-default); border-radius: 8px; padding: 8px; background: var(--bg-elevated);">
+            <div style="font-size: 0.8rem; margin-bottom: 4px; color: var(--text-muted);">Trending GIFs</div>
+            <div style="display:flex; gap: 8px; overflow-x: auto; padding-bottom: 4px;">
+              <img src="https://media.giphy.com/media/l41YkFIiBxQdRlVW8/giphy.gif" class="mock-gif" style="height: 80px; border-radius: 4px; cursor: pointer;" onclick="Spill.selectGif('https://media.giphy.com/media/l41YkFIiBxQdRlVW8/giphy.gif')" />
+              <img src="https://media.giphy.com/media/3o7aD2saalBwwftBIY/giphy.gif" class="mock-gif" style="height: 80px; border-radius: 4px; cursor: pointer;" onclick="Spill.selectGif('https://media.giphy.com/media/3o7aD2saalBwwftBIY/giphy.gif')" />
+              <img src="https://media.giphy.com/media/26ufdipQqU2lhNA4g/giphy.gif" class="mock-gif" style="height: 80px; border-radius: 4px; cursor: pointer;" onclick="Spill.selectGif('https://media.giphy.com/media/26ufdipQqU2lhNA4g/giphy.gif')" />
+            </div>
+            <input type="hidden" id="spill-gif-url" />
+            <div id="spill-gif-preview" class="hidden" style="margin-top: 8px; position: relative; display: inline-block;">
+              <img src="" style="max-height: 150px; border-radius: 8px;" />
+              <button type="button" style="position: absolute; top: 4px; right: 4px; background: rgba(0,0,0,0.6); color: white; border: none; border-radius: 50%; width: 24px; height: 24px; cursor: pointer;" onclick="Spill.removeGif()">✕</button>
+            </div>
+          </div>
         </div>
         <div class="form-group">
           <label for="spill-image">Attach image (optional)</label>

@@ -12,6 +12,10 @@ import { Profile } from '../js/profile.js';
 import { Admin } from '../js/admin.js';
 import { Spill } from '../js/spill.js';
 import { College } from '../js/college.js';
+import { Notifications } from '../js/notifications.js';
+
+import '../js/chat.js';
+window.Chat = Chat;
 
 import { MOCK_PAGES, MOCK_GROUPS, MOCK_CHANNELS, CATEGORIES, DAILY_CHALLENGES, DEPARTMENTS, INDIAN_STATES, REACTIONS } from '../js/data.js';
 
@@ -29,6 +33,7 @@ window.Profile = Profile;
 window.Admin = Admin;
 window.Spill = Spill;
 window.College = College;
+window.Notifications = Notifications;
 
 window.MOCK_PAGES = MOCK_PAGES;
 window.MOCK_GROUPS = MOCK_GROUPS;

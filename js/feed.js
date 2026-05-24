@@ -57,8 +57,66 @@ export const Feed = {
       <div class="feed-list" id="feed-list"></div>
     `;
 
+    this._initialLoadComplete = false;
     this._bindTabs();
     this._renderSpills();
+    this._bindPullToRefresh(page);
+  },
+
+  _bindPullToRefresh(page) {
+    if (this._ptrBound) return;
+    this._ptrBound = true;
+
+    // Add ptr container if not exists
+    if (!document.getElementById('ptr-feed')) {
+      const ptr = document.createElement('div');
+      ptr.id = 'ptr-feed';
+      ptr.className = 'ptr-container';
+      ptr.innerHTML = '<div class="ptr-spinner">🔄</div>';
+      page.insertBefore(ptr, page.firstChild);
+    }
+
+    let startY = 0;
+    let currentY = 0;
+    let isPulling = false;
+
+    page.addEventListener('touchstart', (e) => {
+      if (window.scrollY === 0) {
+        startY = e.touches[0].clientY;
+        isPulling = true;
+      }
+    }, { passive: true });
+
+    page.addEventListener('touchmove', (e) => {
+      if (!isPulling) return;
+      currentY = e.touches[0].clientY;
+      const pullDist = currentY - startY;
+      
+      if (pullDist > 0 && window.scrollY === 0) {
+        // Prevent default only if we are actually pulling down
+        if (e.cancelable) e.preventDefault();
+        const ptr = document.getElementById('ptr-feed');
+        if (pullDist > 60) {
+          ptr.classList.add('active');
+        } else {
+          ptr.classList.remove('active');
+        }
+      }
+    }, { passive: false });
+
+    page.addEventListener('touchend', () => {
+      if (!isPulling) return;
+      isPulling = false;
+      const ptr = document.getElementById('ptr-feed');
+      if (ptr && ptr.classList.contains('active')) {
+        // Trigger refresh
+        this._initialLoadComplete = false;
+        setTimeout(() => {
+          this._renderSpills();
+          ptr.classList.remove('active');
+        }, 600);
+      }
+    });
   },
 
   _renderSpills() {
@@ -66,10 +124,15 @@ export const Feed = {
     if (!list) return;
 
     let spills = Storage.getSpills();
+    const user = Storage.getUser();
+    const blocked = user.blockedUsers || [];
 
     // Apply filters
     spills = Utils.filterByCategory(spills, this.currentCategory);
     spills = Utils.sortSpills(spills, this.currentSort);
+    
+    // Filter out blocked users
+    spills = spills.filter(s => !blocked.includes(s.authorId));
 
     const spillsToRender = spills.slice(0, this.limit || 50);
 
@@ -81,6 +144,22 @@ export const Feed = {
           <div class="empty-state-text">Be the first to spill some tea in this category!</div>
         </div>
       `;
+      return;
+    }
+
+    // Show skeletons first
+    if (!this._initialLoadComplete) {
+      list.innerHTML = `
+        <div style="display:flex; flex-direction:column; gap:var(--space-md); margin-bottom:var(--space-md)">
+          <div class="skeleton" style="height:150px; width:100%"></div>
+          <div class="skeleton" style="height:150px; width:100%"></div>
+          <div class="skeleton" style="height:150px; width:100%"></div>
+        </div>
+      `;
+      setTimeout(() => {
+        this._initialLoadComplete = true;
+        this._renderSpills();
+      }, 400); // 400ms skeleton
       return;
     }
 
@@ -169,8 +248,8 @@ export const Feed = {
           </div>
         </div>
 
-        <h3 class="spill-card-title">${Utils.escapeHtml(spill.title)}</h3>
-        <p class="spill-card-body">${Utils.escapeHtml(spill.body)}</p>
+        <h3 class="spill-card-title">${Utils.parseText(Utils.escapeHtml(spill.title))}</h3>
+        <p class="spill-card-body">${Utils.parseText(Utils.escapeHtml(spill.body))}</p>
         ${coverMedia ? `
           <div class="spill-media-preview">
             <img src="${Utils.escapeHtml(coverMedia)}" alt="Spill image" loading="lazy" />
@@ -251,6 +330,7 @@ export const Feed = {
             <button onclick="Feed.toggleSaveSpill(event, '${spill.id}')">${isSaved ? 'Remove Bookmark' : 'Bookmark Post'}</button>
             <button onclick="Feed.shareSpill(event, '${spill.id}')">Share Post</button>
             <button onclick="Feed.reportSpill(event, '${spill.id}')" ${isReported ? 'disabled' : ''}>${isReported ? 'Reported' : 'Report Post'}</button>
+            ${!options.isOwner ? `<button style="color:var(--rose);" onclick="Feed.blockSpillAuthor(event, '${spill.authorId}')">Block User</button>` : ''}
           </div>
 
           ${options.isOwner ? `
@@ -366,6 +446,9 @@ export const Feed = {
     if (!currentReactionId && nextReactionId) {
       user.teaPoints = (user.teaPoints || 0) + 1;
       user.reactions = (user.reactions || 0) + 1;
+      if (typeof Notifications !== 'undefined') {
+        Notifications.addNotification('like', spillId, spill.title, user.alias);
+      }
       Utils.toast('Reaction added.', 'success');
     } else if (currentReactionId && !nextReactionId) {
       user.teaPoints = Math.max((user.teaPoints || 0) - 1, 0);
@@ -453,48 +536,17 @@ export const Feed = {
     event.stopPropagation();
     this.activePostMenuSpillId = null;
 
-    const spills = Storage.getSpills();
-    const spill = spills.find(s => s.id === spillId);
-    if (!spill) return;
-
-    const college = Utils.getCollege(spill.collegeId);
-    const shareText = `☕ Tea Spill\n\n${spill.title}\n\n${spill.body.slice(0, 220)}${spill.body.length > 220 ? '...' : ''}\n\n— ${spill.alias || 'Tea User'}${college ? ' | ' + college.name : ''}`;
-
-    if (navigator.share) {
-      try {
-        await navigator.share({
-          title: spill.title || 'Tea Spill',
-          text: shareText
-        });
-        Utils.toast('Share sheet opened.', 'success');
-        if (document.getElementById('page-feed').classList.contains('active')) {
-          this._renderSpills();
-        }
-        return;
-      } catch (err) {
-        if (err && err.name === 'AbortError') {
-          if (document.getElementById('page-feed').classList.contains('active')) {
-            this._renderSpills();
-          }
-          return;
-        }
-      }
-    }
-
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      try {
-        await navigator.clipboard.writeText(shareText);
-        Utils.toast('Share text copied.', 'success');
-      } catch {
-        Utils.toast('Could not copy share text.', 'error');
-      }
-    } else {
-      Utils.toast('Share is not supported on this device.', 'error');
-    }
-
     if (document.getElementById('page-feed').classList.contains('active')) {
       this._renderSpills();
     }
+
+    // Use our custom share modal in the Reader view
+    App.navigate('reader', spillId);
+    setTimeout(() => {
+      if (typeof Reader !== 'undefined' && Reader.openShare) {
+        Reader.openShare();
+      }
+    }, 120);
   },
 
   toggleSaveSpill(event, spillId) {
@@ -541,6 +593,16 @@ export const Feed = {
     }, 120);
   },
 
+  blockSpillAuthor(event, authorId) {
+    event.stopPropagation();
+    this.activePostMenuSpillId = null;
+    Storage.blockUser(authorId);
+    Utils.toast('User blocked. Their posts will be hidden.', 'success');
+    if (document.getElementById('page-feed').classList.contains('active')) {
+      this._renderSpills();
+    }
+  },
+
   _bindTabs() {
     const sortSelect = document.getElementById('feed-sort-select');
     if (sortSelect) {
@@ -550,14 +612,60 @@ export const Feed = {
       });
     }
 
-    document.getElementById('feed-category-filter').addEventListener('click', (e) => {
+    const categoryFilter = document.getElementById('feed-category-filter');
+    if (!categoryFilter) return;
+
+    categoryFilter.addEventListener('click', (e) => {
       const tab = e.target.closest('.feed-tab');
       if (!tab || tab.dataset.category === undefined) return;
       document.querySelectorAll('#feed-category-filter .feed-tab').forEach(t => t.classList.remove('active'));
       tab.classList.add('active');
       this.currentCategory = tab.dataset.category;
+      this._initialLoadComplete = false;
       this._renderSpills();
     });
+
+    // Swipe gestures
+    this._touchStartX = 0;
+    this._touchEndX = 0;
+    
+    const list = document.getElementById('feed-list');
+    if (list) {
+      list.addEventListener('touchstart', e => {
+        this._touchStartX = e.changedTouches[0].screenX;
+      }, {passive: true});
+
+      list.addEventListener('touchend', e => {
+        this._touchEndX = e.changedTouches[0].screenX;
+        this._handleSwipe();
+      }, {passive: true});
+    }
+  },
+
+  _handleSwipe() {
+    const threshold = 100;
+    const diff = this._touchEndX - this._touchStartX;
+    if (Math.abs(diff) < threshold) return;
+
+    const tabs = Array.from(document.querySelectorAll('#feed-category-filter .feed-tab'));
+    const activeIdx = tabs.findIndex(t => t.classList.contains('active'));
+    if (activeIdx === -1) return;
+
+    if (diff < 0) {
+      // Swipe left -> Next tab
+      if (activeIdx < tabs.length - 1) {
+        tabs[activeIdx + 1].click();
+        const filter = document.getElementById('feed-category-filter');
+        if (filter) filter.scrollLeft = tabs[activeIdx + 1].offsetLeft - 20;
+      }
+    } else {
+      // Swipe right -> Prev tab
+      if (activeIdx > 0) {
+        tabs[activeIdx - 1].click();
+        const filter = document.getElementById('feed-category-filter');
+        if (filter) filter.scrollLeft = tabs[activeIdx - 1].offsetLeft - 20;
+      }
+    }
   },
 
   _bindCards() {

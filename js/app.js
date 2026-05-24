@@ -370,9 +370,15 @@ export const App = {
       });
     }
 
-    // Default page
+    // Default page or deep link
     try {
-      this.navigate('feed');
+      const urlParams = new URLSearchParams(window.location.search);
+      const deepLinkSpill = urlParams.get('spill');
+      if (deepLinkSpill) {
+        this.navigate('reader', deepLinkSpill);
+      } else {
+        this.navigate('feed');
+      }
     } catch (error) {
       console.error('[App] Feed navigation failed:', error);
       this._renderEmergencyFeed();
@@ -566,7 +572,10 @@ export const App = {
         case 'pages':      Pages.renderPages();        break;
         case 'groups':     Pages.renderGroups();        break;
         case 'channels':   Pages.renderChannels();      break;
-        case 'profile':    Profile.render();           break;
+        case 'notifications': Notifications.render(); break;
+        case 'chat-inbox': Chat.renderInbox();         break;
+        case 'chat-thread':Chat.renderThread(data);    break;
+        case 'profile':    Profile.render(data);       break;
         case 'reader':     Reader.render(data);        break;
         case 'admin':      if(this.isAdmin) Admin.render(); break;
         default:

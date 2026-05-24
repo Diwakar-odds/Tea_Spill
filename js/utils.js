@@ -97,7 +97,14 @@ export const Utils = {
    * @returns {Array}
    */
   sortSpills(spills, sortBy) {
-    const copy = [...spills];
+    const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
+    const now = Date.now();
+    const copy = spills.filter(s => {
+      if (!s.selfDestruct) return true;
+      const age = now - (s.createdAt || now);
+      return age < TWENTY_FOUR_HOURS;
+    });
+
     switch (sortBy) {
       case 'hot':
         return copy.sort((a, b) => this.totalReactions(b.reactions) - this.totalReactions(a.reactions));
@@ -177,17 +184,25 @@ export const Utils = {
     return spills.filter(s => s.collegeId === collegeId).length;
   },
 
-  /**
-   * Debounce a function.
-   * @param {Function} fn
-   * @param {number} ms
-   * @returns {Function}
-   */
   debounce(fn, ms) {
     let timer;
     return function (...args) {
       clearTimeout(timer);
       timer = setTimeout(() => fn.apply(this, args), ms);
     };
+  },
+
+  /**
+   * Parse text for mentions and hashtags
+   * @param {string} text - The already HTML-escaped text
+   * @returns {string} - HTML with styled tags
+   */
+  parseText(text) {
+    if (!text) return '';
+    // Highlight @usernames
+    text = text.replace(/(@[a-zA-Z0-9_]+)/g, '<span class="mention" style="color:var(--sky); cursor:pointer; font-weight:600;">$1</span>');
+    // Highlight #hashtags
+    text = text.replace(/(#[a-zA-Z0-9_]+)/g, '<span class="hashtag" style="color:var(--primary); cursor:pointer; font-weight:600;">$1</span>');
+    return text;
   }
 };

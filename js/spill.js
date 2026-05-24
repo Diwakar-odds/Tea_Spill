@@ -137,6 +137,39 @@ export const Spill = {
         if (e.target === modal) this.close();
       });
     }
+
+    // GIF Picker toggle
+    const gifBtn = document.getElementById('btn-gif-picker');
+    if (gifBtn) {
+      gifBtn.addEventListener('click', () => {
+        const container = document.getElementById('gif-picker-container');
+        if (container) container.classList.toggle('hidden');
+      });
+    }
+  },
+
+  selectGif(url) {
+    const input = document.getElementById('spill-gif-url');
+    if (input) input.value = url;
+    
+    const previewContainer = document.getElementById('spill-gif-preview');
+    if (previewContainer) {
+      const img = previewContainer.querySelector('img');
+      if (img) img.src = url;
+      previewContainer.classList.remove('hidden');
+    }
+  },
+
+  removeGif() {
+    const input = document.getElementById('spill-gif-url');
+    if (input) input.value = '';
+    
+    const previewContainer = document.getElementById('spill-gif-preview');
+    if (previewContainer) {
+      const img = previewContainer.querySelector('img');
+      if (img) img.src = '';
+      previewContainer.classList.add('hidden');
+    }
   },
 
   open(templateId) {
@@ -354,6 +387,11 @@ export const Spill = {
           // Local mode preview support.
           mediaUrls = imageFiles.map(file => URL.createObjectURL(file));
         }
+      }
+
+      const gifInput = document.getElementById('spill-gif-url');
+      if (gifInput && gifInput.value) {
+        mediaUrls.push(gifInput.value);
       }
 
       const user = Storage.getUser();

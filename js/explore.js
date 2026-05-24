@@ -167,16 +167,43 @@ export const Explore = {
           return;
         }
 
-        const results = spills.filter(s =>
+        const spillResults = spills.filter(s =>
           s.title.toLowerCase().includes(q) ||
           s.body.toLowerCase().includes(q) ||
           s.alias.toLowerCase().includes(q)
-        );
+        ).slice(0, 10);
+
+        const allUsers = Storage.getAllUsers();
+        const userResults = allUsers.filter(u => 
+          u.alias.toLowerCase().includes(q) && u.id !== Storage.getUser().id
+        ).slice(0, 5);
 
         resultsContainer.classList.remove('hidden');
-        resultsList.innerHTML = results.length > 0
-          ? results.slice(0, 10).map(s => Feed._spillCard(s)).join('')
-          : `<div class="empty-state"><div class="empty-state-icon">🔍</div><div class="empty-state-title">No results for "${Utils.escapeHtml(q)}"</div></div>`;
+        
+        let html = '';
+        if (userResults.length > 0) {
+          html += `<h3 class="section-title" style="font-size:var(--font-size-md);margin-bottom:var(--space-md)">👥 People</h3>`;
+          html += `<div style="display:flex; flex-direction:column; gap:var(--space-sm); margin-bottom:var(--space-lg)">`;
+          userResults.forEach(u => {
+            html += `
+              <div onclick="App.navigate('profile', '${u.id}')" style="display:flex; align-items:center; gap:var(--space-md); padding:var(--space-sm); background:var(--bg-card); border-radius:12px; cursor:pointer">
+                <div class="avatar-small">${u.aliasEmoji || '👻'}</div>
+                <div>
+                  <div style="font-weight:600">${Utils.escapeHtml(u.alias)}</div>
+                  <div style="font-size:var(--font-size-xs); color:var(--text-tertiary)">${u.collegeName || 'Unknown College'}</div>
+                </div>
+              </div>
+            `;
+          });
+          html += `</div>`;
+        }
+
+        if (spillResults.length > 0) {
+          html += `<h3 class="section-title" style="font-size:var(--font-size-md);margin-bottom:var(--space-md)">☕ Spills</h3>`;
+          html += spillResults.map(s => Feed._spillCard(s)).join('');
+        }
+
+        resultsList.innerHTML = html || `<div class="empty-state"><div class="empty-state-icon">🔍</div><div class="empty-state-title">No results for "${Utils.escapeHtml(q)}"</div></div>`;
 
       }, 300);
     });

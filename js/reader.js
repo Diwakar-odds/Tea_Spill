@@ -34,6 +34,10 @@ export const Reader = {
       cloudComments = spill.comments || [];
     }
 
+    const user = Storage.getUser();
+    const blocked = user.blockedUsers || [];
+    cloudComments = cloudComments.filter(c => !blocked.includes(c.authorId));
+
     const college = Utils.getCollege(spill.collegeId);
     const category = Utils.getCategory(spill.category);
     const temp = Utils.teaTemperature(spill.reactions);
@@ -42,7 +46,6 @@ export const Reader = {
     const mediaUrls = Array.isArray(spill.mediaUrls)
       ? spill.mediaUrls.filter(u => typeof u === 'string' && (/^https?:\/\//i.test(u) || /^blob:/i.test(u)))
       : [];
-    const user = Storage.getUser();
     const currentReactionId = Feed._getMyReactionId(spill.id, user);
     const currentReaction = Feed._getReactionMeta(currentReactionId);
     const isSaved = Array.isArray(user.savedSpills) && user.savedSpills.includes(spill.id);
@@ -56,7 +59,7 @@ export const Reader = {
 
         <div class="reader-header">
           ${category ? `<span class="reader-category">${category.emoji} ${category.name}</span>` : ''}
-          <h1 class="reader-title">${Utils.escapeHtml(spill.title)}</h1>
+          <h1 class="reader-title">${Utils.parseText(Utils.escapeHtml(spill.title))}</h1>
 
           <div class="reader-meta">
             <div class="reader-author">
@@ -74,7 +77,7 @@ export const Reader = {
 
         <div class="reader-divider"></div>
 
-        <div class="reader-body">${Utils.textToParagraphs(spill.body)}</div>
+        <div class="reader-body">${Utils.parseText(Utils.textToParagraphs(spill.body))}</div>
         ${mediaUrls.length ? `
           <div class="reader-media-grid">
             ${mediaUrls.map(url => `<img class="reader-media-item" src="${Utils.escapeHtml(url)}" alt="Spill image" loading="lazy" />`).join('')}
@@ -141,6 +144,7 @@ export const Reader = {
             <button onclick="Reader.toggleSaveFromMenu(event)">${isSaved ? 'Remove Bookmark' : 'Bookmark Post'}</button>
             <button onclick="Reader.shareCardFromMenu(event)">Share Post</button>
             <button onclick="Reader.openReportFromMenu(event)" ${isReported ? 'disabled' : ''}>${isReported ? 'Reported' : 'Report Post'}</button>
+            ${spill.authorId && spill.authorId !== Storage.getUser().id ? `<button style="color:var(--rose);" onclick="Reader.blockSpillAuthor(event, '${spill.authorId}')">Block User</button>` : ''}
           </div>
         </div>
 
@@ -154,24 +158,10 @@ export const Reader = {
           </div>
 
           <div id="comments-list">
-            ${cloudComments.map(c => `
-              <div class="comment">
-                <div class="comment-avatar">${c.alias_emoji || c.emoji || '👻'}</div>
-                <div class="comment-content">
-                  <div style="display:flex; justify-content:space-between; align-items:center;">
-                    <div class="comment-author">${Utils.escapeHtml(c.alias)}</div>
-                    ${(typeof window.App !== 'undefined' && App.isAdmin) ? `
-                      <div style="display:flex; gap:var(--space-xs);">
-                        <button class="btn-ghost" style="padding:0 var(--space-xs); font-size:12px; color:var(--rose);" onclick="Admin.nukeComment('${c.id}')" title="Delete Comment">🗑️</button>
-                        ${c.auth_id ? `<button class="btn-ghost" style="padding:0 var(--space-xs); font-size:12px; color:#ef4444;" onclick="Admin.banUser('${c.auth_id}')" title="Ban Author">🚫</button>` : ''}
-                      </div>
-                    ` : ''}
-                  </div>
-                  <div class="comment-time">${c.time || 'A while ago'}</div>
-                  <div class="comment-body">${Utils.escapeHtml(c.body)}</div>
-                </div>
-              </div>
-            `).join('')}
+            ${cloudComments.map(c => {
+               if (!c.id) c.id = Utils.uid();
+               return Reader._renderComment(c);
+            }).join('')}
           </div>
         </div>
       </div>
@@ -195,6 +185,11 @@ export const Reader = {
       <div id="share-modal" class="share-modal-overlay hidden" style="position:fixed;inset:0;background:rgba(0,0,0,0.7);display:flex;align-items:center;justify-content:center;z-index:2000;padding:var(--space-lg)">
         <div style="background:var(--bg-modal);border:1px solid var(--border-default);border-radius:var(--radius-xl);padding:var(--space-2xl);max-width:440px;width:100%">
           <h3 style="margin-bottom:var(--space-lg)">📤 Share this spill</h3>
+          
+          <!-- Friends List (Populated via JS) -->
+          <div id="share-friends-list" style="display:flex; overflow-x:auto; gap:var(--space-md); padding-bottom:var(--space-md); margin-bottom:var(--space-lg); border-bottom:1px solid var(--border-subtle)">
+          </div>
+
           <div id="share-card-preview"></div>
           <div style="display:flex;gap:var(--space-md);margin-top:var(--space-lg)">
             <button class="btn btn-primary" onclick="Reader.copyShareText()" style="flex:1">📋 Copy Text</button>
@@ -267,8 +262,17 @@ export const Reader = {
 
   toggleSaveFromMenu(event) {
     event.stopPropagation();
-    this.moreMenuOpen = false;
     this.toggleSave();
+    this.moreMenuOpen = false;
+    this._syncActionUi();
+  },
+
+  blockSpillAuthor(event, authorId) {
+    event.stopPropagation();
+    this.moreMenuOpen = false;
+    Storage.blockUser(authorId);
+    Utils.toast('User blocked. Their posts will be hidden.', 'success');
+    App.goBack(); // Navigating back since we don't want to see this anymore
   },
 
   shareCardFromMenu(event) {
@@ -338,6 +342,139 @@ export const Reader = {
     this._outsideDismissBound = true;
   },
 
+  _replyToId: null,
+
+  _renderComment(c, depth = 0) {
+    const isLiked = c.likedBy && c.likedBy.includes(Storage.getUser().id || 'local');
+    const likeCount = c.likes || 0;
+    const margin = depth > 0 ? \`margin-left: \${depth * 24}px; border-left: 2px solid var(--border-subtle); padding-left: 12px; margin-top: 8px;\` : '';
+    
+    let html = \`
+      <div class="comment" style="\${margin}" ondblclick="Reader.doubleTapComment(event, '\${c.id}')">
+        <div class="comment-avatar">\${c.alias_emoji || c.emoji || '👻'}</div>
+        <div class="comment-content">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <div class="comment-author">\${Utils.escapeHtml(c.alias)}</div>
+            \${(typeof window.App !== 'undefined' && App.isAdmin) ? \`
+              <div style="display:flex; gap:var(--space-xs);">
+                <button class="btn-ghost" style="padding:0 var(--space-xs); font-size:12px; color:var(--rose);" onclick="Admin.nukeComment('\${c.id}')" title="Delete Comment">🗑️</button>
+                \${c.auth_id ? \`<button class="btn-ghost" style="padding:0 var(--space-xs); font-size:12px; color:#ef4444;" onclick="Admin.banUser('\${c.auth_id}')" title="Ban Author">🚫</button>\` : ''}
+              </div>
+            \` : ''}
+          </div>
+          <div class="comment-time">\${c.time || 'A while ago'}</div>
+          <div class="comment-body">\${Utils.parseText(Utils.escapeHtml(c.body))}</div>
+          
+          <div class="comment-actions" style="display:flex; gap:16px; margin-top:8px; font-size:0.85rem; color:var(--text-muted);">
+            <span style="cursor:pointer; font-weight:600; color:\${isLiked ? 'var(--primary)' : 'inherit'};" onclick="Reader.likeComment('\${c.id}')">
+              \${isLiked ? '❤️' : '🤍'} \${likeCount > 0 ? likeCount : 'Like'}
+            </span>
+            <span style="cursor:pointer; font-weight:600;" onclick="Reader.prepareReply('\${c.id}', '\${Utils.escapeHtml(c.alias)}')">
+              Reply
+            </span>
+          </div>
+        </div>
+      </div>
+    \`;
+
+    if (c.replies && c.replies.length > 0) {
+      c.replies.forEach(r => {
+        html += this._renderComment(r, depth + 1);
+      });
+    }
+
+    return html;
+  },
+
+  likeComment(commentId) {
+    const spills = Storage.getSpills();
+    const spill = spills.find(s => s.id === this.currentSpillId);
+    if (!spill || !spill.comments) return;
+
+    let targetComment = null;
+    const findComment = (comments) => {
+      for (const c of comments) {
+        if (c.id === commentId) return c;
+        if (c.replies) {
+          const found = findComment(c.replies);
+          if (found) return found;
+        }
+      }
+      return null;
+    };
+
+    targetComment = findComment(spill.comments);
+    if (!targetComment) return;
+
+    const userId = Storage.getUser().id || 'local';
+    if (!targetComment.likedBy) targetComment.likedBy = [];
+    
+    const idx = targetComment.likedBy.indexOf(userId);
+    if (idx > -1) {
+      targetComment.likedBy.splice(idx, 1);
+      targetComment.likes = Math.max(0, (targetComment.likes || 1) - 1);
+    } else {
+      targetComment.likedBy.push(userId);
+      targetComment.likes = (targetComment.likes || 0) + 1;
+    }
+
+    Storage.saveSpills(spills);
+    this.render(this.currentSpillId);
+  },
+
+  doubleTapComment(event, commentId) {
+    event.stopPropagation();
+    
+    // Create floating heart
+    const heart = document.createElement('div');
+    heart.className = 'floating-tea';
+    heart.textContent = '❤️';
+    heart.style.left = \`\${event.clientX}px\`;
+    heart.style.top = \`\${event.clientY}px\`;
+    document.body.appendChild(heart);
+    
+    // Play subtle sound if we had one
+    if (navigator.vibrate) navigator.vibrate(50);
+    
+    setTimeout(() => heart.remove(), 1000);
+
+    const spills = Storage.getSpills();
+    const spill = spills.find(s => s.id === this.currentSpillId);
+    if (!spill || !spill.comments) return;
+
+    let targetComment = null;
+    const findComment = (comments) => {
+      for (const c of comments) {
+        if (c.id === commentId) return c;
+        if (c.replies) {
+          const found = findComment(c.replies);
+          if (found) return found;
+        }
+      }
+      return null;
+    };
+
+    targetComment = findComment(spill.comments);
+    if (!targetComment) return;
+
+    const userId = Storage.getUser().id || 'local';
+    if (!targetComment.likedBy) targetComment.likedBy = [];
+    
+    if (!targetComment.likedBy.includes(userId)) {
+      targetComment.likedBy.push(userId);
+      targetComment.likes = (targetComment.likes || 0) + 1;
+      Storage.saveSpills(spills);
+      this.render(this.currentSpillId);
+    }
+  },
+
+  prepareReply(commentId, alias) {
+    this._replyToId = commentId;
+    const input = document.getElementById('comment-input');
+    input.placeholder = \`Replying to \${alias}...\`;
+    input.focus();
+  },
+
   async addComment() {
     if (typeof window.App !== 'undefined' && App.requireVerified && !App.requireVerified('comment on spills')) {
       return;
@@ -360,12 +497,39 @@ export const Reader = {
       const spills = Storage.getSpills();
       const spill = spills.find(s => s.id === this.currentSpillId);
       if (!spill.comments) spill.comments = [];
-      spill.comments.push({ alias: user.alias, emoji: user.aliasEmoji, body, time: 'Just now' });
+      
+      const newComment = { id: Utils.uid(), alias: user.alias, emoji: user.aliasEmoji, body, time: 'Just now', replies: [], likes: 0, likedBy: [] };
+
+      if (this._replyToId) {
+        let parentFound = false;
+        const findAndReply = (comments) => {
+          for (const c of comments) {
+            if (c.id === this._replyToId) {
+              if (!c.replies) c.replies = [];
+              c.replies.push(newComment);
+              parentFound = true;
+              return true;
+            }
+            if (c.replies && findAndReply(c.replies)) return true;
+          }
+          return false;
+        };
+        findAndReply(spill.comments);
+        if (!parentFound) spill.comments.push(newComment);
+      } else {
+        spill.comments.push(newComment);
+      }
       Storage.saveSpills(spills);
+      this._replyToId = null;
     }
 
     user.teaPoints += 2;
     Storage.saveUser(user);
+
+    const spillObj = Storage.getSpills().find(s => s.id === this.currentSpillId);
+    if (spillObj && typeof Notifications !== 'undefined') {
+      Notifications.addNotification('comment', this.currentSpillId, spillObj.title, user.alias);
+    }
 
     Utils.toast('💬 Comment posted!', 'success');
     this.render(this.currentSpillId);
@@ -458,9 +622,55 @@ export const Reader = {
           <span style="margin-left:auto">${Utils.formatNumber(Utils.totalReactions(spill.reactions))} reactions</span>
         </div>
       </div>
-    `;
+    \`;
+
+    const friendsList = document.getElementById('share-friends-list');
+    if (friendsList) {
+      const user = Storage.getUser();
+      if (user.friends && user.friends.length > 0) {
+        friendsList.innerHTML = user.friends.map(fId => {
+          const friend = Storage.getUserById(fId);
+          if (!friend) return '';
+          return \`
+            <div style="display:flex; flex-direction:column; align-items:center; gap:var(--space-xs); cursor:pointer" onclick="Reader.sendToFriend('\${fId}', '\${Utils.escapeHtml(friend.alias)}')">
+              <div class="avatar-small" style="width:48px; height:48px; font-size:1.5rem;">\${friend.aliasEmoji || '👻'}</div>
+              <div style="font-size:var(--font-size-xs); font-weight:600; white-space:nowrap; max-width:60px; overflow:hidden; text-overflow:ellipsis;">\${Utils.escapeHtml(friend.alias)}</div>
+              <button class="btn btn-primary btn-sm" style="padding:4px 8px; font-size:0.7rem; margin-top:2px;">Send</button>
+            </div>
+          \`;
+        }).join('');
+        friendsList.style.display = 'flex';
+      } else {
+        friendsList.style.display = 'none';
+      }
+    }
 
     document.getElementById('share-modal').classList.remove('hidden');
+  },
+
+  sendToFriend(friendId, friendAlias) {
+    const user = Storage.getUser();
+    const spills = Storage.getSpills();
+    const spill = spills.find(s => s.id === this.currentSpillId);
+    if (!spill) return;
+
+    const friend = Storage.getUserById(friendId);
+    if (friend) {
+      if (!friend.notifications) friend.notifications = [];
+      friend.notifications.push({
+        id: Utils.uid(),
+        type: 'share',
+        spillId: spill.id,
+        spillTitle: spill.title,
+        actorId: user.id,
+        actorName: user.alias,
+        read: false,
+        timeAgo: 'Just now',
+        timestamp: Date.now()
+      });
+      Storage.saveUserById(friend);
+      Utils.toast(\`📤 Sent to \${friendAlias}!\`, 'success');
+    }
   },
 
   copyShareText() {
@@ -469,7 +679,8 @@ export const Reader = {
     if (!spill) return;
 
     const college = Utils.getCollege(spill.collegeId);
-    const text = `☕ Tea Spill\n\n"${spill.title}"\n\n${spill.body.slice(0, 200)}...\n\n— ${spill.alias || 'Tea User'} | ${college ? college.name : 'Unknown'}\n\n🔥 ${Utils.formatNumber(Utils.totalReactions(spill.reactions))} reactions on Tea Spill`;
+    const shareUrl = `${window.location.origin}${window.location.pathname}?spill=${spill.id}`;
+    const text = `☕ Tea Spill\n\n"${spill.title}"\n\n${spill.body.slice(0, 200)}...\n\n— ${spill.alias || 'Tea User'} | ${college ? college.name : 'Unknown'}\n\n🔥 ${Utils.formatNumber(Utils.totalReactions(spill.reactions))} reactions on Tea Spill\n\nRead it here: ${shareUrl}`;
 
     navigator.clipboard.writeText(text).then(() => {
       Utils.toast('📋 Copied to clipboard!', 'success');

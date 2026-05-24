@@ -94,7 +94,10 @@ export const Storage = {
       followedPages: [],
       joinedGroups: [],
       subscribedChannels: [],
-      reportedSpills: []
+      reportedSpills: [],
+      friends: [],
+      friendRequestsSent: [],
+      friendRequestsReceived: []
     };
   },
 
@@ -117,6 +120,206 @@ export const Storage = {
       API.client.auth.updateUser({ 
         data: { tea_profile: safeProfile } 
       }).catch(err => console.warn('[Cloud Sync] Meta backup failed:', err));
+    }
+  },
+
+  getAllUsers() {
+    let users = this.get('users') || [];
+    if (users.length === 0) {
+      // Initialize mock users for testing
+      for (let i = 0; i < 8; i++) {
+        const adj = ALIASES_ADJECTIVES[i % ALIASES_ADJECTIVES.length];
+        const noun = ALIASES_NOUNS[i % ALIASES_NOUNS.length];
+        users.push({
+          id: 'u_' + i,
+          alias: `${adj} ${noun}`,
+          aliasEmoji: '👻',
+          teaPoints: Math.floor(Math.random() * 500),
+          friends: [],
+          friendRequestsReceived: [],
+          friendRequestsSent: [],
+          collegeName: 'IIT Delhi'
+        });
+      }
+      this.set('users', users);
+    }
+    
+    // Ensure current user is in the list
+    const currentUser = this.getUser();
+    if (currentUser.id && !users.find(u => u.id === currentUser.id)) {
+      users.push(currentUser);
+      this.set('users', users);
+    }
+    return users;
+  },
+
+  getUserById(id) {
+    if (this.getUser().id === id) return this.getUser();
+    return this.getAllUsers().find(u => u.id === id);
+  },
+
+  saveUserById(userObj) {
+    if (this.getUser().id === userObj.id) {
+      this.saveUser(userObj);
+      return;
+    }
+    const users = this.getAllUsers();
+    const idx = users.findIndex(u => u.id === userObj.id);
+    if (idx !== -1) {
+      users[idx] = userObj;
+      this.set('users', users);
+    }
+  },
+
+  sendFriendRequest(fromId, toId) {
+    const fromUser = this.getUserById(fromId);
+    const toUser = this.getUserById(toId);
+    if (!fromUser || !toUser) return;
+
+    if (!fromUser.friendRequestsSent.includes(toId)) {
+      fromUser.friendRequestsSent.push(toId);
+    }
+    if (!toUser.friendRequestsReceived.includes(fromId)) {
+      toUser.friendRequestsReceived.push(fromId);
+      // Trigger local notification
+      if (!toUser.notifications) toUser.notifications = [];
+      toUser.notifications.push({
+        id: Utils.uid(),
+        type: 'friend_request',
+        actorId: fromId,
+        actorName: fromUser.alias,
+        read: false,
+        timeAgo: 'Just now',
+        timestamp: Date.now()
+      });
+    }
+
+    this.saveUserById(fromUser);
+    this.saveUserById(toUser);
+  },
+
+  acceptFriendRequest(fromId, toId) {
+    const fromUser = this.getUserById(fromId);
+    const toUser = this.getUserById(toId);
+    if (!fromUser || !toUser) return;
+
+    // Remove from requests
+    fromUser.friendRequestsSent = fromUser.friendRequestsSent.filter(id => id !== toId);
+    fromUser.friendRequestsReceived = fromUser.friendRequestsReceived.filter(id => id !== toId);
+    toUser.friendRequestsSent = toUser.friendRequestsSent.filter(id => id !== fromId);
+    toUser.friendRequestsReceived = toUser.friendRequestsReceived.filter(id => id !== fromId);
+
+    // Add to friends
+    if (!fromUser.friends.includes(toId)) fromUser.friends.push(toId);
+    if (!toUser.friends.includes(fromId)) toUser.friends.push(fromId);
+
+    // Add notification that request was accepted
+    if (!fromUser.notifications) fromUser.notifications = [];
+    fromUser.notifications.push({
+      id: Utils.uid(),
+      type: 'friend_accept',
+      actorId: toId,
+      actorName: toUser.alias,
+      read: false,
+      timeAgo: 'Just now',
+      timestamp: Date.now()
+    });
+
+    this.saveUserById(fromUser);
+    this.saveUserById(toUser);
+  },
+
+  declineFriendRequest(fromId, toId) {
+    const toUser = this.getUserById(toId);
+    const fromUser = this.getUserById(fromId);
+    if (toUser) {
+      toUser.friendRequestsReceived = toUser.friendRequestsReceived.filter(id => id !== fromId);
+      this.saveUserById(toUser);
+    }
+    if (fromUser) {
+      fromUser.friendRequestsSent = fromUser.friendRequestsSent.filter(id => id !== toId);
+      this.saveUserById(fromUser);
+    }
+  },
+
+  blockUser(userIdToBlock) {
+    const user = this.getUser();
+    if (!user.blockedUsers) user.blockedUsers = [];
+    if (!user.blockedUsers.includes(userIdToBlock)) {
+      user.blockedUsers.push(userIdToBlock);
+      this.saveUser(user);
+    }
+  },
+
+  unblockUser(userIdToUnblock) {
+    const user = this.getUser();
+    if (user.blockedUsers) {
+      user.blockedUsers = user.blockedUsers.filter(id => id !== userIdToUnblock);
+      this.saveUser(user);
+    }
+  },
+
+  /* ─── Chats ─── */
+  getChats() {
+    return this.get('chats') || [];
+  },
+
+  saveChats(chats) {
+    this.set('chats', chats);
+  },
+
+  getChatBetween(userId1, userId2) {
+    const chats = this.getChats();
+    let chat = chats.find(c => 
+      (c.participants.includes(userId1) && c.participants.includes(userId2))
+    );
+    if (!chat) {
+      chat = {
+        id: Utils.uid(),
+        participants: [userId1, userId2],
+        messages: [],
+        updatedAt: Date.now()
+      };
+      chats.push(chat);
+      this.saveChats(chats);
+    }
+    return chat;
+  },
+
+  sendMessage(chatId, senderId, text) {
+    const chats = this.getChats();
+    const chat = chats.find(c => c.id === chatId);
+    if (!chat) return null;
+
+    const message = {
+      id: Utils.uid(),
+      senderId,
+      text,
+      timestamp: Date.now(),
+      read: false
+    };
+
+    chat.messages.push(message);
+    chat.updatedAt = Date.now();
+    this.saveChats(chats);
+    return message;
+  },
+
+  markChatRead(chatId, userId) {
+    const chats = this.getChats();
+    const chat = chats.find(c => c.id === chatId);
+    if (!chat) return;
+
+    let modified = false;
+    chat.messages.forEach(m => {
+      if (m.senderId !== userId && !m.read) {
+        m.read = true;
+        modified = true;
+      }
+    });
+
+    if (modified) {
+      this.saveChats(chats);
     }
   },
 

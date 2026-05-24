@@ -8,15 +8,22 @@
 
 export const Profile = {
 
-  async render() {
+  async render(userId) {
     const page = document.getElementById('page-profile');
     if (!page) return;
 
-    let user = Storage.getUser();
+    const currentUser = Storage.getUser();
+    const isMe = !userId || userId === currentUser.id;
+    let user = isMe ? currentUser : Storage.getUserById(userId);
+    
+    if (!user) {
+      page.innerHTML = `<div class="empty-state">User not found.</div>`;
+      return;
+    }
     const spills = Storage.getSpills();
     let dbProfile = null;
 
-    if (window.API && API.isLive && typeof API.getMyProfile === 'function') {
+    if (isMe && window.API && API.isLive && typeof API.getMyProfile === 'function') {
       try {
         dbProfile = await API.getMyProfile();
         if (dbProfile) {
@@ -91,18 +98,33 @@ export const Profile = {
             <div class="profile-stat-label">🍵 Tea Points</div>
           </div>
           <div class="profile-stat">
-            <div class="profile-stat-value">${user.spills}</div>
+            <div class="profile-stat-value">${user.spills || mySpills.length}</div>
             <div class="profile-stat-label">Spills</div>
           </div>
           <div class="profile-stat">
-            <div class="profile-stat-value">${user.reactions}</div>
-            <div class="profile-stat-label">Reactions</div>
+            <div class="profile-stat-value">${user.friends ? user.friends.length : 0}</div>
+            <div class="profile-stat-label">Friends</div>
           </div>
           <div class="profile-stat">
             <div class="profile-stat-value">${totalReactionsReceived}</div>
             <div class="profile-stat-label">Received</div>
           </div>
         </div>
+
+        ${!isMe ? `
+          <div style="margin-top:var(--space-lg); display:flex; justify-content:center; gap:var(--space-sm);">
+            ${currentUser.friends && currentUser.friends.includes(userId) 
+                ? `<button class="btn btn-secondary" style="border-radius: 20px;">👥 Friends</button>
+                   <button class="btn btn-primary btn-glow" style="border-radius: 20px;" onclick="App.navigate('chat-thread', '${userId}')">💬 Message</button>`
+                : currentUser.friendRequestsSent && currentUser.friendRequestsSent.includes(userId)
+                ? `<button class="btn btn-secondary" style="border-radius: 20px;">⏳ Request Sent</button>`
+                : currentUser.friendRequestsReceived && currentUser.friendRequestsReceived.includes(userId)
+                ? `<button class="btn btn-primary btn-glow" style="border-radius: 20px;" onclick="Storage.acceptFriendRequest('${userId}', '${currentUser.id}'); Profile.render('${userId}')">Accept Request</button>`
+                : `<button class="btn btn-primary btn-glow" style="border-radius: 20px;" onclick="Storage.sendFriendRequest('${currentUser.id}', '${userId}'); Profile.render('${userId}')">➕ Add Friend</button>`
+            }
+            <button class="btn btn-secondary" style="border-radius: 20px; color: var(--rose);" onclick="Profile.blockUser('${userId}')">🚫 Block</button>
+          </div>
+        ` : ''}
       </div>
 
       <div class="profile-details-card">
@@ -183,6 +205,7 @@ export const Profile = {
         ${this._renderAwards(spills)}
       </div>
 
+      ${isMe ? `
       <!-- Saved Spills -->
       <div style="margin-bottom:var(--space-3xl)">
         <h2 class="section-title" style="font-size:var(--font-size-lg);margin-bottom:var(--space-lg)">🔖 Saved Spills (${user.savedSpills?.length || 0})</h2>
@@ -192,11 +215,11 @@ export const Profile = {
                 const spill = spills.find(s => s.id === id);
                 return spill ? Feed._spillCard(spill) : '';
               }).join('')
-            : `<div class="empty-state">
+            : \`<div class="empty-state">
                  <div class="empty-state-icon">📌</div>
                  <div class="empty-state-title">No saved spills yet</div>
                  <div class="empty-state-text">Save interesting tea from the reader view!</div>
-               </div>`
+               </div>\`
           }
         </div>
       </div>
@@ -209,6 +232,7 @@ export const Profile = {
           <button class="btn btn-ghost" onclick="Profile.clearData()" style="color:var(--rose)">🗑️ Clear All Data</button>
         </div>
       </div>
+      ` : ''}
     `;
 
     // Bind saved spill cards
@@ -296,19 +320,22 @@ export const Profile = {
   },
 
   deleteSpill(spillId) {
-    if (confirm('🚨 PANIC DELETE: Are you sure you want to permanently destroy this spill? It will vanish globally.')) {
-      // 1. Remove from local user array
-      const user = Storage.getUser();
+    if (!confirm('Are you sure you want to delete this spill?')) return;
+    const spills = Storage.getSpills();
+    const newSpills = spills.filter(s => s.id !== spillId);
+    Storage.saveSpills(newSpills);
+
+    const user = Storage.getUser();
+    if (user.mySpillIds) {
       user.mySpillIds = user.mySpillIds.filter(id => id !== spillId);
       Storage.saveUser(user);
-
-      // 2. Remove globally (local Storage handles Supabase trigger internally)
-      Storage.removeSpill(spillId);
-
-      Utils.toast('🗑️ Spill destroyed.', 'info');
-      
-      // 3. Re-render UI entirely to wipe it from view
-      this.render();
     }
+  },
+
+  blockUser(userId) {
+    if (!confirm('Are you sure you want to block this user? You will not see their posts.')) return;
+    Storage.blockUser(userId);
+    Utils.toast('User blocked.', 'success');
+    App.navigate('feed');
   }
 };
