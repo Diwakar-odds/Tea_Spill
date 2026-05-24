@@ -138,10 +138,10 @@ export const Feed = {
 
     return `
       <article class="spill-card" data-spill-id="${spill.id}">
-        <div class="spill-card-header">
-          <div class="spill-meta">
+        <div class="spill-card-header" style="position:relative;">
+          <div class="spill-meta" style="flex:1;">
             <div class="spill-avatar">${displayAvatar}</div>
-            <div>
+            <div style="flex:1;">
               <div class="spill-author">${Utils.escapeHtml(displayAlias)}</div>
               <div class="spill-time">
                 ${spill.timeAgo || 'Just now'} 
@@ -155,8 +155,18 @@ export const Feed = {
                 })()}
               </div>
             </div>
+            
+            <div style="display:flex; align-items:center; gap:8px;">
+              <div class="spill-temp ${temp.class}">${temp.label}</div>
+              <button class="post-action-btn post-action-more-btn ${isMenuOpen ? 'active' : ''}"
+                      data-action="open-more-menu"
+                      onclick="Feed.togglePostMenu(event, '${spill.id}')"
+                      aria-label="More actions"
+                      style="padding:4px; min-height:auto;">
+                <span class="post-action-icon" style="font-size: 1.25rem;">⋯</span>
+              </button>
+            </div>
           </div>
-          <div class="spill-temp ${temp.class}">${temp.label}</div>
         </div>
 
         <h3 class="spill-card-title">${Utils.escapeHtml(spill.title)}</h3>
@@ -169,8 +179,8 @@ export const Feed = {
         ` : ''}
 
         <div class="spill-card-footer" onclick="event.stopPropagation();">
-          <div class="post-action-row compact-actions">
-            <div class="action-group-left">
+          <div class="post-action-row instagram-actions" style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 8px;">
+            <div class="action-group-left" style="display:flex; gap: 8px;">
               <button class="post-action-btn reaction-main-btn ${currentReactionId ? 'active' : ''}"
                       data-action="react-primary"
                       onmousedown="Feed.onReactionPressStart(event, '${spill.id}')"
@@ -183,33 +193,7 @@ export const Feed = {
                       ondblclick="Feed.selectReaction(event, '${spill.id}', 'sip')">
                 <span class="post-action-icon" style="font-size: 1.4rem;">${currentReaction ? currentReaction.emoji : '🤍'}</span>
               </button>
-              ${Utils.totalReactions(spill.reactions) > 0 ? `
-                <span style="font-size: 0.9rem; font-weight: 600; cursor: pointer; color: var(--text-secondary);" onclick="Feed.handleReactionTap(event, '${spill.id}')">
-                  ${(() => {
-                      const topEmojis = Object.entries(spill.reactions || {})
-                        .filter(([k,v]) => v > 0)
-                        .sort((a,b) => b[1]-a[1])
-                        .slice(0, 3)
-                        .map(([id]) => {
-                           const r = typeof REACTIONS !== 'undefined' ? REACTIONS.find(r=>r.id===id) : null;
-                           if (r) return r.emoji;
-                           if (id==='sip') return '☕';
-                           if (id==='fire') return '🔥';
-                           if (id==='shook') return '😱';
-                           if (id==='dead') return '💀';
-                           if (id==='cap') return '🧢';
-                           return '☕';
-                        })
-                        .join('');
-                      return topEmojis + ' ' + Utils.formatNumber(Utils.totalReactions(spill.reactions));
-                  })()}
-                </span>
-              ` : `
-                <span style="font-size: 0.9rem; font-weight: 500; color: var(--text-tertiary); cursor: pointer;" onclick="Feed.handleReactionTap(event, '${spill.id}')">React</span>
-              `}
-            </div>
 
-            <div class="action-group-right">
               <button class="post-action-btn" onclick="event.stopPropagation(); App.navigate('reader', '${spill.id}')" aria-label="Comment">
                 <span class="post-action-icon" style="font-size: 1.4rem;">💬</span>
               </button>
@@ -217,17 +201,41 @@ export const Feed = {
               <button class="post-action-btn" onclick="Feed.shareSpill(event, '${spill.id}')" aria-label="Share">
                 <span class="post-action-icon" style="font-size: 1.4rem;">📤</span>
               </button>
+            </div>
 
-              <button class="post-action-btn post-action-more-btn ${isMenuOpen ? 'active' : ''}"
-                      data-action="open-more-menu"
-                      onclick="Feed.togglePostMenu(event, '${spill.id}')"
-                      aria-label="More actions">
-                <span class="post-action-icon" style="font-size: 1.4rem;">⋯</span>
+            <div class="action-group-right">
+              <button class="post-action-btn" onclick="Feed.toggleSaveSpill(event, '${spill.id}')" aria-label="Save">
+                <span class="post-action-icon" style="font-size: 1.4rem;">${isSaved ? '🔖' : '📑'}</span>
               </button>
             </div>
           </div>
 
-          <div class="reaction-picker ${isPickerOpen ? 'open' : ''}" onclick="event.stopPropagation();">
+          ${Utils.totalReactions(spill.reactions) > 0 ? `
+            <div style="font-size: 0.9rem; font-weight: 600; cursor: pointer; color: var(--text-primary); padding-left: 8px;" onclick="Feed.handleReactionTap(event, '${spill.id}')">
+              ${(() => {
+                  const topEmojis = Object.entries(spill.reactions || {})
+                    .filter(([k,v]) => v > 0)
+                    .sort((a,b) => b[1]-a[1])
+                    .slice(0, 3)
+                    .map(([id]) => {
+                       const r = typeof REACTIONS !== 'undefined' ? REACTIONS.find(r=>r.id===id) : null;
+                       if (r) return r.emoji;
+                       if (id==='sip') return '☕';
+                       if (id==='fire') return '🔥';
+                       if (id==='shook') return '😱';
+                       if (id==='dead') return '💀';
+                       if (id==='cap') return '🧢';
+                       return '☕';
+                    })
+                    .join('');
+                  return topEmojis + ' ' + Utils.formatNumber(Utils.totalReactions(spill.reactions)) + ' reactions';
+              })()}
+            </div>
+          ` : `
+            <div style="font-size: 0.9rem; font-weight: 500; color: var(--text-tertiary); cursor: pointer; padding-left: 8px;" onclick="Feed.handleReactionTap(event, '${spill.id}')">Be the first to react</div>
+          `}
+
+          <div class="reaction-picker ${isPickerOpen ? 'open' : ''}" onclick="event.stopPropagation();" style="bottom: 60px; left: 8px;">
             ${REACTIONS.map(r => `
               <button class="reaction-picker-option ${currentReactionId === r.id ? 'active' : ''}"
                       title="${Utils.escapeHtml(r.label)}"
@@ -238,7 +246,7 @@ export const Feed = {
             `).join('')}
           </div>
 
-          <div class="post-more-menu ${isMenuOpen ? 'open' : ''}" onclick="event.stopPropagation();">
+          <div class="post-more-menu ${isMenuOpen ? 'open' : ''}" onclick="event.stopPropagation();" style="top: 40px; right: 16px; bottom: auto;">
             <button onclick="event.stopPropagation(); App.navigate('reader', '${spill.id}')">Open Post</button>
             <button onclick="Feed.toggleSaveSpill(event, '${spill.id}')">${isSaved ? 'Remove Bookmark' : 'Bookmark Post'}</button>
             <button onclick="Feed.shareSpill(event, '${spill.id}')">Share Post</button>

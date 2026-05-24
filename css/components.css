@@ -554,9 +554,7 @@ input.input-error:focus-visible {
 .post-action-more-btn .post-action-icon {
   font-size: 1.25rem;
 }
-.post-action-more-btn span:last-child {
-  display: none;
-}
+
 .post-action-more-btn.active {
   border-color: var(--amber);
   color: var(--amber);
@@ -672,14 +670,7 @@ input.input-error:focus-visible {
     min-height: 34px;
   }
 
-  .post-action-btn span:last-child {
-    display: none;
-  }
 
-  .reaction-main-btn span:last-child {
-    display: inline;
-    font-size: 11px;
-  }
 
   .reaction-picker {
     left: 0;
