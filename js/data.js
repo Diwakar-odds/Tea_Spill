@@ -62,7 +62,7 @@ const DAILY_CHALLENGES = [
 ];
 
 // Pre-loaded colleges (top Indian institutions)
-const DEFAULT_COLLEGES = [
+export const DEFAULT_COLLEGES = [
   { id: "iitb", name: "IIT Bombay", city: "Mumbai", state: "Maharashtra", icon: "🏛️", verified: true },
   { id: "iitd", name: "IIT Delhi", city: "New Delhi", state: "Delhi", icon: "🏛️", verified: true },
   { id: "iitm", name: "IIT Madras", city: "Chennai", state: "Tamil Nadu", icon: "🏛️", verified: true },

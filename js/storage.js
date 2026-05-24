@@ -4,7 +4,7 @@
 
 'use strict';
 
-import { MOCK_SPILLS, MOCK_PAGES, MOCK_GROUPS, MOCK_CHANNELS } from './data.js';
+import { MOCK_SPILLS, MOCK_PAGES, MOCK_GROUPS, MOCK_CHANNELS, DEFAULT_COLLEGES, ALIASES_ADJECTIVES, ALIASES_NOUNS } from './data.js';
 
 export const Storage = {
   PREFIX: 'teaspill_',
