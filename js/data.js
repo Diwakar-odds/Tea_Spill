@@ -61,6 +61,17 @@ const DAILY_CHALLENGES = [
   "Rate your college love story potential: 1-10 💘"
 ];
 
+export const REACTION_GIFS = [
+  "https://media.giphy.com/media/13HgwGsXF0aiGY/giphy.gif", // sip tea
+  "https://media.giphy.com/media/26n6Gx9moCgs1pUuk/giphy.gif", // laugh
+  "https://media.giphy.com/media/L0SaMZxxqMgsAJf69v/giphy.gif", // mind blown
+  "https://media.giphy.com/media/l0HlvtIPzPdt2usKs/giphy.gif", // shook
+  "https://media.giphy.com/media/3o7TKyOoGtsprNnvu8/giphy.gif", // crying
+  "https://media.giphy.com/media/xT9IgG50Fb7Mi0prBC/giphy.gif", // wait what
+  "https://media.giphy.com/media/yvBAuESRTsETqNFlEl/giphy.gif", // side eye
+  "https://media.giphy.com/media/3oKIP8kNuTJJL3zT0I/giphy.gif"  // popcorn
+];
+
 // Pre-loaded colleges (top Indian institutions)
 export const DEFAULT_COLLEGES = [
   { id: "iitb", name: "IIT Bombay", city: "Mumbai", state: "Maharashtra", icon: "🏛️", verified: true },

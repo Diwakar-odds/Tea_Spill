@@ -75,6 +75,7 @@ export const Spill = {
 
   init() {
     this._populateCategories();
+    this._populateGifs();
     this._bindEvents();
   },
 
@@ -84,6 +85,16 @@ export const Spill = {
     container.innerHTML = CATEGORIES.map(c => `
       <div class="chip" data-category="${c.id}">${c.emoji} ${c.name}</div>
     `).join('');
+  },
+
+  _populateGifs() {
+    import('./data.js').then(module => {
+      const container = document.querySelector('#gif-picker-container > div:nth-child(2)');
+      if (!container) return;
+      container.innerHTML = module.REACTION_GIFS.map(url => `
+        <img src="${url}" class="mock-gif" style="height: 80px; border-radius: 4px; cursor: pointer;" onclick="Spill.selectGif('${url}')" />
+      `).join('');
+    });
   },
 
   _bindEvents() {
