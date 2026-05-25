@@ -36,13 +36,18 @@ export const App = {
         const splash = document.getElementById('splash-screen');
         if (splash) splash.classList.add('hidden');
 
-        let session = await API.getUserSession();
+        const withTimeout = (promise, ms = 6000) => Promise.race([
+          promise,
+          new Promise((_, reject) => setTimeout(() => reject(new Error('NETWORK_TIMEOUT')), ms))
+        ]);
+
+        let session = await withTimeout(API.getUserSession());
 
         // Validate the session is actually alive — WebView cookies can keep
         // a stale session token that getSession() trusts but the server rejects.
         if (session && API.client) {
           try {
-            const { data, error } = await API.client.auth.getUser();
+            const { data, error } = await withTimeout(API.client.auth.getUser());
             if (error || !data || !data.user) {
               const isNetworkError = error && (error.status === 0 || (error.message && error.message.toLowerCase().includes('fetch')));
               if (isNetworkError) {
@@ -111,7 +116,7 @@ export const App = {
         }
 
         // Ensure a canonical DB profile exists and align local alias/profile fields.
-        const dbProfile = await API.getOrCreateUserProfile(session.user.id);
+        const dbProfile = await withTimeout(API.getOrCreateUserProfile(session.user.id));
         if (dbProfile) {
           const mergedLocal = { ...Storage.getUser() };
           if (dbProfile.username) mergedLocal.alias = dbProfile.username;
@@ -146,7 +151,7 @@ export const App = {
         // Start sync in background so first screen cannot be blocked by network stalls.
         this._syncSpillsFromCloudWithTimeout();
 
-        const verif = await API.checkVerificationStatus(session.user.id);
+        const verif = await withTimeout(API.checkVerificationStatus(session.user.id));
         this.isAdmin = !!(verif && verif.isAdmin);
 
         if (this.isAdmin) {

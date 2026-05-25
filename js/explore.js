@@ -158,6 +158,15 @@ export const Explore = {
     // Search
     const searchInput = document.getElementById('explore-search');
     let debounce = null;
+    
+    // Dismiss keyboard on Enter
+    searchInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        searchInput.blur();
+      }
+    });
+
     searchInput.addEventListener('input', () => {
       clearTimeout(debounce);
       debounce = setTimeout(async () => {
