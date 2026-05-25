@@ -9,6 +9,38 @@
   <meta name="author" content="Tea Spill" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' wss://*.supabase.co https://*.supabase.co; frame-src 'self'; worker-src blob: 'self';" />
 
+  <!-- ══ SESSION GATE ══
+       If user is already logged in (Supabase token in localStorage),
+       skip the landing page and go directly into the app.
+       New users (no token) see the landing page as intended.
+  -->
+  <script>
+    (function () {
+      try {
+        // Look for any Supabase auth session key in localStorage
+        for (var i = 0; i < localStorage.length; i++) {
+          var key = localStorage.key(i);
+          if (key && key.startsWith('sb-') && key.endsWith('-auth-token')) {
+            var raw = localStorage.getItem(key);
+            if (raw) {
+              var parsed = JSON.parse(raw);
+              // Only redirect if there is a real, non-expired session token
+              if (parsed && parsed.access_token) {
+                var exp = parsed.expires_at;
+                if (!exp || Date.now() / 1000 < exp) {
+                  window.location.replace('app.html');
+                  break;
+                }
+              }
+            }
+          }
+        }
+      } catch (e) {
+        // Silently ignore any errors (private browsing, JSON parse failures, etc.)
+      }
+    })();
+  </script>
+
   <!-- Open Graph -->
   <meta property="og:title" content="Tea Spill ☕ — India's Campus Gossip Platform" />
   <meta property="og:description" content="Anonymously spill and read the hottest tea from 350+ Indian colleges." />
