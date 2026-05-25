@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tea Spill ☕ — India's Campus Gossip Platform</title>
+  <meta name="description" content="Anonymously spill and read the hottest campus gossip from colleges across India. Tea Spill — where every sip counts." />
+  <meta name="keywords" content="tea spill, college gossip, anonymous, campus stories, India" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://spill-wise.netlify.app https://cdn.jsdelivr.net; frame-src 'self'; worker-src blob: 'self';" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  
+  <!-- Supabase SDK -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <!-- Theme Manager (Must run here to prevent flashes) -->
+
+  <script type="module" crossorigin src="/assets/app-BLzBkGmO.js"></script>
+  <link rel="modulepreload" crossorigin href="/assets/main-CY0BoU8P.js">
+  <link rel="stylesheet" crossorigin href="/assets/app-BS4B2pVZ.css">
+</head>
+<body>
+  <!-- ═══════════ SPLASH / LOADING ═══════════ -->
+  <div id="splash-screen" class="splash">
+    <div class="splash-content">
+      <div class="splash-cup">☕</div>
+      <h1 class="splash-title">Tea Spill</h1>
+      <p class="splash-tagline">brewing the hottest campus tea...</p>
+      <div class="splash-loader"><div class="splash-loader-fill"></div></div>
+    </div>
+  </div>
+
+  <!-- ═══════════ LOGIN SCREEN ═══════════ -->
+  <div id="login-screen" class="onboarding hidden">
+    <!-- UI dynamically injected by API.showLoginScreen() -->
+  </div>
+
+  <!-- ═══════════ ONBOARDING / SIGN-IN ═══════════ -->
+  <div id="onboarding-screen" class="onboarding hidden">
+    <div class="onboarding-card">
+      <div class="onboarding-header">
+        <div style="font-size:3rem;margin-bottom:12px">☕</div>
+        <h1 style="font-size:1.8rem;font-weight:900;margin-bottom:4px;background:var(--gradient-primary);-webkit-background-clip:text;-webkit-text-fill-color:transparent">Welcome to Tea Spill</h1>
+        <p style="color:var(--text-tertiary);font-size:0.9rem">Set up your profile once and start posting faster across all devices.</p>
+      </div>
+
+      <div class="onboarding-body" id="verification-step-1">
+        <p style="margin-bottom:20px;font-size:0.9rem;color:var(--text-secondary)">To keep Tea Spill a safe community for students, we need to verify your age and student status.</p>
+        <!-- Real Name -->
+        <div style="margin-bottom:20px">
+          <label style="display:block;font-size:0.85rem;font-weight:600;color:var(--text-secondary);margin-bottom:8px">Real Name (For Admin Verification Only)</label>
+          <input type="text" id="onboarding-realname" placeholder="John Doe" style="width:100%;padding:10px 16px;background:var(--bg-input);border:1px solid var(--border-default);border-radius:var(--radius-md);color:var(--text-primary);font-size:0.9rem" required />
+        </div>
+
+        <!-- College Info -->
+        <div style="margin-bottom:20px">
+          <label style="display:block;font-size:0.85rem;font-weight:600;color:var(--text-secondary);margin-bottom:8px">College / University Name</label>
+          <input type="text" id="onboarding-college" placeholder="e.g. VIT Vellore" style="width:100%;padding:10px 16px;background:var(--bg-input);border:1px solid var(--border-default);border-radius:var(--radius-md);color:var(--text-primary);font-size:0.9rem" required />
+        </div>
+        
+        <div style="display:flex; gap:16px; margin-bottom:24px">
+          <div style="flex:1">
+            <label style="display:block;font-size:0.85rem;font-weight:600;color:var(--text-secondary);margin-bottom:8px">Department</label>
+            <input type="text" id="onboarding-department" placeholder="e.g. CSE" style="width:100%;padding:10px 16px;background:var(--bg-input);border:1px solid var(--border-default);border-radius:var(--radius-md);color:var(--text-primary);font-size:0.9rem" required />
+          </div>
+          <div style="flex:1">
+            <label style="display:block;font-size:0.85rem;font-weight:600;color:var(--text-secondary);margin-bottom:8px">Section / Year</label>
+            <input type="text" id="onboarding-section" placeholder="e.g. 2nd Year" style="width:100%;padding:10px 16px;background:var(--bg-input);border:1px solid var(--border-default);border-radius:var(--radius-md);color:var(--text-primary);font-size:0.9rem" />
+          </div>
+        </div>
+
+        <!-- Date of Birth -->
+        <div style="margin-bottom:24px">
+          <label for="onboarding-dob" style="display:block;font-size:0.85rem;font-weight:600;color:var(--text-secondary);margin-bottom:10px">Date of Birth</label>
+          <input type="date" id="onboarding-dob" aria-describedby="dob-error" style="width:100%;padding:12px 16px;background:var(--bg-input);border:1px solid var(--border-default);border-radius:var(--radius-md);color:var(--text-primary);font-size:0.9rem" required />
+          <p id="dob-error" style="color:var(--rose);font-size:0.8rem;margin-top:6px;display:none;">You must be 13 or older to use Tea Spill.</p>
+        </div>
+
+        <!-- Student ID Upload -->
+        <div style="margin-bottom:24px">
+          <label for="onboarding-id-file" style="display:block;font-size:0.85rem;font-weight:600;color:var(--text-secondary);margin-bottom:10px">Upload College/School ID</label>
+          <input type="file" id="onboarding-id-file" accept="image/*" style="width:100%;padding:10px;background:var(--bg-input);border:1px solid var(--border-default);border-radius:var(--radius-md);color:var(--text-primary);font-size:0.9rem" required />
+          <p style="color:var(--text-muted);font-size:0.75rem;margin-top:6px;">Your ID is stored securely, used only for verification review, and access is restricted to admins.</p>
+        </div>
+
+        <button id="onboarding-submit-verification" class="btn btn-primary btn-glow" style="width:100%;padding:14px 0;font-size:1rem" disabled>
+          Submit for Verification →
+        </button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ═══════════ SIDEBAR NAV (Desktop) ═══════════ -->
+  <nav id="sidebar" class="sidebar">
+    <div class="sidebar-header">
+      <div class="logo" data-navigate="feed">
+        <span class="logo-icon">☕</span>
+        <span class="logo-text">Tea Spill</span>
+      </div>
+    </div>
+    <ul class="sidebar-nav">
+      <li><a href="#" data-navigate="feed" class="nav-link active" id="nav-feed">
+        <span class="nav-icon">🏠</span><span class="nav-label">Feed</span>
+      </a></li>
+      <li><a href="#" data-navigate="explore" class="nav-link" id="nav-explore">
+        <span class="nav-icon">🔍</span><span class="nav-label">Explore</span>
+      </a></li>
+      <li><a href="#" data-navigate="colleges" class="nav-link" id="nav-colleges">
+        <span class="nav-icon">🏫</span><span class="nav-label">Colleges</span>
+      </a></li>
+      <li><a href="#" data-navigate="pages" class="nav-link" id="nav-pages">
+        <span class="nav-icon">📄</span><span class="nav-label">Pages</span>
+      </a></li>
+      <li><a href="#" data-navigate="groups" class="nav-link" id="nav-groups">
+        <span class="nav-icon">👥</span><span class="nav-label">Groups</span>
+      </a></li>
+      <li><a href="#" data-navigate="channels" class="nav-link" id="nav-channels">
+        <span class="nav-icon">📢</span><span class="nav-label">Channels</span>
+      </a></li>
+      <li><a href="#" data-navigate="notifications" class="nav-link" id="nav-notifications">
+        <span class="nav-icon">🔔</span><span class="nav-label">Activity</span>
+      </a></li>
+      <li><a href="#" data-navigate="chat-inbox" class="nav-link" id="nav-chat-inbox">
+        <span class="nav-icon">💬</span><span class="nav-label">Messages</span>
+      </a></li>
+      <li id="admin-nav-item" style="display:none;"><a href="#" data-navigate="admin" class="nav-link" id="nav-admin">
+        <span class="nav-icon" style="filter:grayscale(0)">🛡️</span><span class="nav-label" style="color:var(--amber);font-weight:700">Verification</span>
+      </a></li>
+    </ul>
+    <div class="sidebar-footer">
+      <button class="btn-ghost" data-action="toggle-theme" style="width: 100%; justify-content: center; margin-bottom: var(--space-md);">
+        ☀️ Light Mode
+      </button>
+      <button class="btn-spill-big" id="btn-new-spill-sidebar" data-action="new-spill">
+        <span>☕</span> Spill Tea
+      </button>
+      <a href="#" data-navigate="profile" class="nav-link profile-link" id="nav-profile">
+        <div class="avatar-small" id="sidebar-avatar">👻</div>
+        <div class="profile-info">
+          <span class="profile-name" id="sidebar-username">Anonymous</span>
+          <span class="profile-points" id="sidebar-points">0 🍵</span>
+        </div>
+      </a>
+    </div>
+  </nav>
+
+  <!-- ═══════════ MAIN CONTENT ═══════════ -->
+  <main id="main-content" class="main-content">
+    <!-- Top bar (mobile) -->
+    <header id="topbar" class="topbar">
+      <button class="topbar-menu" id="btn-menu" aria-label="Menu">☰</button>
+      <div class="topbar-logo" data-navigate="feed">
+        <span class="logo-icon">☕</span>
+        <span class="logo-text">Tea Spill</span>
+      </div>
+      <div style="display:flex; gap:var(--space-xs);">
+        <button class="topbar-action" data-navigate="notifications" aria-label="Activity" style="font-size:1.2rem;">🔔</button>
+        <button class="topbar-action" id="btn-new-spill-topbar" data-action="new-spill" aria-label="New Spill">✍️</button>
+      </div>
+    </header>
+
+    <!-- PAGE CONTAINERS — only one visible at a time -->
+    <div id="page-feed" class="page active"></div>
+    <div id="page-explore" class="page"></div>
+    <div id="page-colleges" class="page"></div>
+    <div id="page-college-detail" class="page"></div>
+    <div id="page-pages" class="page"></div>
+    <div id="page-groups" class="page"></div>
+    <div id="page-channels" class="page"></div>
+    <div id="page-profile" class="page"></div>
+    <div id="page-reader" class="page"></div>
+    <div id="page-notifications" class="page"></div>
+    <div id="page-chat-inbox" class="page"></div>
+    <div id="page-chat-thread" class="page" style="padding:0; max-width:800px;"></div>
+    <div id="page-admin" class="page"></div>
+  </main>
+
+  <!-- ═══════════ NEW SPILL MODAL ═══════════ -->
+  <div id="spill-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="spill-modal-title">
+    <div class="modal spill-modal">
+      <div class="modal-header">
+        <h2 id="spill-modal-title">☕ Spill the Tea</h2>
+        <button class="modal-close" id="spill-modal-close" aria-label="Close modal">✕</button>
+      </div>
+      <form id="spill-form" class="spill-form">
+        <div class="form-group">
+          <div class="profile-autotag-note">
+            Your college, department, and section are auto-tagged from your profile.
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="spill-category">Category</label>
+          <div class="category-chips" id="category-chips"></div>
+        </div>
+        <div class="form-group">
+          <label for="spill-title">Title</label>
+          <input type="text" id="spill-title" placeholder="Give your tea a catchy title..." maxlength="120" required />
+          <span class="char-count"><span id="title-chars">0</span>/120</span>
+        </div>
+        <div class="form-group">
+          <label for="spill-body">Spill it! 🍵</label>
+          <textarea id="spill-body" placeholder="Don't hold back... spill everything..." rows="6" required></textarea>
+          
+          <!-- GIF Picker -->
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-gif-picker" style="margin-top: 8px;">GIF 🖼️</button>
+          <div id="gif-picker-container" class="hidden" style="margin-top: 8px; border: 1px solid var(--border-default); border-radius: 8px; padding: 8px; background: var(--bg-elevated);">
+            <div style="font-size: 0.8rem; margin-bottom: 4px; color: var(--text-muted);">Trending GIFs</div>
+            <div style="display:flex; gap: 8px; overflow-x: auto; padding-bottom: 4px;">
+              <img src="https://media.giphy.com/media/l41YkFIiBxQdRlVW8/giphy.gif" class="mock-gif" style="height: 80px; border-radius: 4px; cursor: pointer;" onclick="Spill.selectGif('https://media.giphy.com/media/l41YkFIiBxQdRlVW8/giphy.gif')" />
+              <img src="https://media.giphy.com/media/3o7aD2saalBwwftBIY/giphy.gif" class="mock-gif" style="height: 80px; border-radius: 4px; cursor: pointer;" onclick="Spill.selectGif('https://media.giphy.com/media/3o7aD2saalBwwftBIY/giphy.gif')" />
+              <img src="https://media.giphy.com/media/26ufdipQqU2lhNA4g/giphy.gif" class="mock-gif" style="height: 80px; border-radius: 4px; cursor: pointer;" onclick="Spill.selectGif('https://media.giphy.com/media/26ufdipQqU2lhNA4g/giphy.gif')" />
+            </div>
+            <input type="hidden" id="spill-gif-url" />
+            <div id="spill-gif-preview" class="hidden" style="margin-top: 8px; position: relative; display: inline-block;">
+              <img src="" style="max-height: 150px; border-radius: 8px;" />
+              <button type="button" style="position: absolute; top: 4px; right: 4px; background: rgba(0,0,0,0.6); color: white; border: none; border-radius: 50%; width: 24px; height: 24px; cursor: pointer;" onclick="Spill.removeGif()">✕</button>
+            </div>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="spill-image">Attach image (optional)</label>
+          <input type="file" id="spill-image" accept="image/*" multiple />
+          <p class="form-hint">Optional. Up to 3 images. JPG/PNG/WebP. Max size 5MB each.</p>
+          <div id="spill-image-preview" class="spill-image-preview hidden"></div>
+        </div>
+        <div class="form-group">
+          <label class="checkbox-label">
+            <input type="checkbox" id="spill-timer" />
+            <span>Self-destruct after 24h ⏱️</span>
+          </label>
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn btn-ghost" id="spill-cancel">Cancel</button>
+          <button type="submit" class="btn btn-primary btn-glow">☕ Spill It!</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ═══════════ MOBILE BOTTOM NAV ═══════════ -->
+  <nav id="bottom-nav" class="bottom-nav">
+    <a href="#" data-navigate="feed" class="bnav-link active" id="bnav-feed">
+      <span class="bnav-icon">🏠</span>
+      <span class="bnav-label">Feed</span>
+    </a>
+    <a href="#" data-navigate="explore" class="bnav-link" id="bnav-explore">
+      <span class="bnav-icon">🔍</span>
+      <span class="bnav-label">Explore</span>
+    </a>
+    <button class="bnav-spill" data-action="new-spill" id="bnav-spill">
+      <span>☕</span>
+    </button>
+    <a href="#" data-navigate="colleges" class="bnav-link" id="bnav-colleges">
+      <span class="bnav-icon">🏫</span>
+      <span class="bnav-label">Colleges</span>
+    </a>
+    <a href="#" data-navigate="profile" class="bnav-link" id="bnav-profile">
+      <span class="bnav-icon">👤</span>
+      <span class="bnav-label">Profile</span>
+    </a>
+  </nav>
+
+  <!-- ═══════════ TOAST ═══════════ -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <!-- JS -->
+</body>
+</html>
