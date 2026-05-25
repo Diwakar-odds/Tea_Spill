@@ -75,6 +75,16 @@ export const App = {
         }
 
         if (!session) {
+          if (!API.isLive && Storage.getUser().id) {
+            console.warn('[App] Offline mode active with cached local profile.');
+            const cachedVerif = localStorage.getItem('teaspill_verification') || 'unverified';
+            if (cachedVerif === 'verified' && typeof Utils !== 'undefined' && Utils.toast) {
+              Utils.toast('Offline mode. Using cached data.', 'warning');
+            }
+            this._enterApp(cachedVerif);
+            return;
+          }
+
           // User isn't logged in — show login screen
           const loginReady = await API.showLoginScreen();
           if (!loginReady) {
@@ -160,6 +170,8 @@ export const App = {
         } else {
           // Only grant 'verified' if the DB explicitly says so.
           const confirmedStatus = (verif && verif.status) ? verif.status : 'pending';
+          localStorage.setItem('teaspill_verification', confirmedStatus);
+
           if (confirmedStatus === 'verified' && typeof Utils !== 'undefined' && Utils.toast) {
             Utils.toast('Welcome back! Automatically signed in.', 'success');
           }
@@ -167,8 +179,18 @@ export const App = {
         }
       } catch (error) {
         console.error('[App] Bootstrap error:', error);
-        // NEVER grant verified on error — force re-login so status is properly checked.
-        this._showLoginRequiredScreen();
+        
+        // Fallback to offline mode if we have a cached local profile
+        if (Storage.getUser().id) {
+          console.warn('[App] Offline mode active with cached local profile.');
+          const cachedVerif = localStorage.getItem('teaspill_verification') || 'unverified';
+          if (cachedVerif === 'verified' && typeof Utils !== 'undefined' && Utils.toast) {
+            Utils.toast('Offline mode. Using cached data.', 'warning');
+          }
+          this._enterApp(cachedVerif);
+        } else {
+          this._showLoginRequiredScreen();
+        }
       }
     }, 1800);
   },
