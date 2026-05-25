@@ -44,23 +44,33 @@ export const App = {
           try {
             const { data, error } = await API.client.auth.getUser();
             if (error || !data || !data.user) {
-              console.warn('[App] Session token is stale / revoked. Forcing re-login.');
-              session = null;
-              API.setSession(null);
-              // Clear the dead keys so they don't resurrect on next reload
-              const keysToRemove = [];
-              for (let i = 0; i < localStorage.length; i++) {
-                const key = localStorage.key(i);
-                if (key && (key.startsWith('sb-') || key.startsWith('teaspill_'))) {
-                  keysToRemove.push(key);
+              const isNetworkError = error && (error.status === 0 || (error.message && error.message.toLowerCase().includes('fetch')));
+              if (isNetworkError) {
+                console.warn('[App] Network error during session validation, keeping session alive.');
+              } else {
+                console.warn('[App] Session token is stale / revoked. Forcing re-login.');
+                session = null;
+                API.setSession(null);
+                // Clear the dead keys so they don't resurrect on next reload
+                const keysToRemove = [];
+                for (let i = 0; i < localStorage.length; i++) {
+                  const key = localStorage.key(i);
+                  if (key && (key.startsWith('sb-') || key.startsWith('teaspill_'))) {
+                    keysToRemove.push(key);
+                  }
                 }
+                keysToRemove.forEach(k => localStorage.removeItem(k));
               }
-              keysToRemove.forEach(k => localStorage.removeItem(k));
             }
           } catch (validationErr) {
             console.warn('[App] Session validation failed:', validationErr);
-            session = null;
-            API.setSession(null);
+            // If it's a network error (failed to fetch), keep the session alive!
+            // Only nuke the session if it's an explicit Auth error (401, 403, etc.)
+            const isNetworkError = validationErr.message && validationErr.message.toLowerCase().includes('fetch');
+            if (!isNetworkError) {
+              session = null;
+              API.setSession(null);
+            }
           }
         }
 
@@ -97,6 +107,9 @@ export const App = {
           if (dbProfile.username) mergedLocal.alias = dbProfile.username;
           if (dbProfile.college_name) mergedLocal.collegeName = dbProfile.college_name;
           if (dbProfile.department) mergedLocal.department = dbProfile.department;
+          if (dbProfile.preferences && typeof dbProfile.preferences === 'object') {
+            Object.assign(mergedLocal, dbProfile.preferences);
+          }
           Storage.saveUser(mergedLocal, true);
         }
 
@@ -106,11 +119,19 @@ export const App = {
             if (typeof Utils !== 'undefined' && Utils.toast) {
               Utils.toast(`🔔 ${notification.title}: ${notification.body}`, 'success');
             }
+
+            if (document.visibilityState === 'hidden' && 'Notification' in window && Notification.permission === 'granted') {
+              new Notification(notification.title || 'Tea Spill', {
+                body: notification.body || 'You have a new notification.',
+                icon: '/branding/icon-192x192.png'
+              });
+            }
           });
         }
         
         // Register Native Push Notifications if returning to a wrapped Mobile App
         this._setupCapacitorPush();
+        this._setupWebPush();
 
         // Start sync in background so first screen cannot be blocked by network stalls.
         this._syncSpillsFromCloudWithTimeout();
@@ -209,6 +230,29 @@ export const App = {
 
     } catch (e) {
       console.warn('[App] Push notifications setup aborted (not native or feature missing):', e);
+    }
+  },
+
+  async _setupWebPush() {
+    // Only run if not native
+    const cap = window.Capacitor;
+    if (cap && cap.isNativePlatform() && cap.getPlatform() !== 'web') return;
+
+    if (!('Notification' in window) || !('serviceWorker' in navigator)) {
+      console.log('Web Push not supported in this browser.');
+      return;
+    }
+
+    try {
+      const reg = await navigator.serviceWorker.register('/sw.js');
+      console.log('[Web Push] Service Worker registered:', reg);
+
+      if (Notification.permission === 'default') {
+        const perm = await Notification.requestPermission();
+        console.log('[Web Push] Permission:', perm);
+      }
+    } catch (e) {
+      console.error('[Web Push] Setup failed:', e);
     }
   },
 
@@ -564,7 +608,7 @@ export const App = {
     setTimeout(() => {
       switch (page) {
         case 'feed':       Feed.render();             break;
-        case 'explore':    Explore.render();           break;
+        case 'explore':    Explore.render(data);       break;
         case 'colleges':   College.render();           break;
         case 'college-detail':
           College.renderDetail(data);
@@ -738,6 +782,43 @@ export const App = {
         if (reportModal) reportModal.classList.add('hidden');
         const shareModal = document.getElementById('share-modal');
         if (shareModal) shareModal.classList.add('hidden');
+      }
+    });
+
+    // Swipe Gesture Navigation
+    let swipeStartX = 0;
+    let swipeStartY = 0;
+    document.addEventListener('touchstart', (e) => {
+      swipeStartX = e.touches[0].clientX;
+      swipeStartY = e.touches[0].clientY;
+    }, { passive: true });
+
+    document.addEventListener('touchend', (e) => {
+      if (swipeStartX > 30) return; // Only allow swipe from the left edge
+
+      const swipeEndX = e.changedTouches[0].clientX;
+      const swipeEndY = e.changedTouches[0].clientY;
+      const dx = swipeEndX - swipeStartX;
+      const dy = swipeEndY - swipeStartY;
+
+      // Check if the swipe was predominantly horizontal and long enough
+      if (dx > 80 && Math.abs(dy) < 40) {
+        // If modals are open, close them first
+        const modals = ['spill-modal', 'report-modal', 'share-modal'];
+        let closedModal = false;
+        modals.forEach(id => {
+          const m = document.getElementById(id);
+          if (m && !m.classList.contains('hidden')) {
+            if (id === 'spill-modal') Spill.close();
+            else m.classList.add('hidden');
+            closedModal = true;
+          }
+        });
+        
+        // If no modal was closed and we have history, go back
+        if (!closedModal) {
+          this.goBack();
+        }
       }
     });
 

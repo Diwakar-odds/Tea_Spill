@@ -36,7 +36,7 @@ export const Reader = {
 
     const user = Storage.getUser();
     const blocked = user.blockedUsers || [];
-    cloudComments = cloudComments.filter(c => !blocked.includes(c.authorId));
+    cloudComments = cloudComments.filter(c => !blocked.includes(c.authorId) && !blocked.includes(c.auth_id));
 
     const college = Utils.getCollege(spill.collegeId);
     const category = Utils.getCategory(spill.category);
@@ -67,7 +67,7 @@ export const Reader = {
               <div>
                 <div class="reader-author-name">${Utils.escapeHtml(displayAlias)}</div>
                 <div class="reader-author-detail">
-                  ${spill.timeAgo} · ${college ? Utils.escapeHtml(college.name) : 'Unknown'}${spill.department ? ' · ' + spill.department : ''}${spill.section ? ' · ' + spill.section : ''}
+                  ${spill.timeAgo} · ${college ? Utils.escapeHtml(college.name) : 'Unknown'}${spill.department ? ' · ' + Utils.escapeHtml(spill.department) : ''}${spill.section ? ' · ' + Utils.escapeHtml(spill.section) : ''}
                 </div>
               </div>
             </div>
@@ -347,35 +347,35 @@ export const Reader = {
   _renderComment(c, depth = 0) {
     const isLiked = c.likedBy && c.likedBy.includes(Storage.getUser().id || 'local');
     const likeCount = c.likes || 0;
-    const margin = depth > 0 ? \`margin-left: \${depth * 24}px; border-left: 2px solid var(--border-subtle); padding-left: 12px; margin-top: 8px;\` : '';
+    const margin = depth > 0 ? `margin-left: ${depth * 24}px; border-left: 2px solid var(--border-subtle); padding-left: 12px; margin-top: 8px;` : '';
     
-    let html = \`
-      <div class="comment" style="\${margin}" ondblclick="Reader.doubleTapComment(event, '\${c.id}')">
-        <div class="comment-avatar">\${c.alias_emoji || c.emoji || '👻'}</div>
+    let html = `
+      <div class="comment" style="${margin}" ondblclick="Reader.doubleTapComment(event, '${c.id}')">
+        <div class="comment-avatar">${c.alias_emoji || c.emoji || '👻'}</div>
         <div class="comment-content">
           <div style="display:flex; justify-content:space-between; align-items:center;">
-            <div class="comment-author">\${Utils.escapeHtml(c.alias)}</div>
-            \${(typeof window.App !== 'undefined' && App.isAdmin) ? \`
+            <div class="comment-author">${Utils.escapeHtml(c.alias)}</div>
+            ${(typeof window.App !== 'undefined' && App.isAdmin) ? `
               <div style="display:flex; gap:var(--space-xs);">
-                <button class="btn-ghost" style="padding:0 var(--space-xs); font-size:12px; color:var(--rose);" onclick="Admin.nukeComment('\${c.id}')" title="Delete Comment">🗑️</button>
-                \${c.auth_id ? \`<button class="btn-ghost" style="padding:0 var(--space-xs); font-size:12px; color:#ef4444;" onclick="Admin.banUser('\${c.auth_id}')" title="Ban Author">🚫</button>\` : ''}
+                <button class="btn-ghost" style="padding:0 var(--space-xs); font-size:12px; color:var(--rose);" onclick="Admin.nukeComment('${c.id}')" title="Delete Comment">🗑️</button>
+                ${c.auth_id ? `<button class="btn-ghost" style="padding:0 var(--space-xs); font-size:12px; color:#ef4444;" onclick="Admin.banUser('${c.auth_id}')" title="Ban Author">🚫</button>` : ''}
               </div>
-            \` : ''}
+            ` : ''}
           </div>
-          <div class="comment-time">\${c.time || 'A while ago'}</div>
-          <div class="comment-body">\${Utils.parseText(Utils.escapeHtml(c.body))}</div>
+          <div class="comment-time">${c.time || 'A while ago'}</div>
+          <div class="comment-body">${Utils.parseText(Utils.escapeHtml(c.body))}</div>
           
           <div class="comment-actions" style="display:flex; gap:16px; margin-top:8px; font-size:0.85rem; color:var(--text-muted);">
-            <span style="cursor:pointer; font-weight:600; color:\${isLiked ? 'var(--primary)' : 'inherit'};" onclick="Reader.likeComment('\${c.id}')">
-              \${isLiked ? '❤️' : '🤍'} \${likeCount > 0 ? likeCount : 'Like'}
+            <span style="cursor:pointer; font-weight:600; color:${isLiked ? 'var(--primary)' : 'inherit'};" onclick="Reader.likeComment('${c.id}')">
+              ${isLiked ? '❤️' : '🤍'} ${likeCount > 0 ? likeCount : 'Like'}
             </span>
-            <span style="cursor:pointer; font-weight:600;" onclick="Reader.prepareReply('\${c.id}', '\${Utils.escapeHtml(c.alias)}')">
+            <span style="cursor:pointer; font-weight:600;" onclick="Reader.prepareReply('${c.id}', '${Utils.escapeHtml(c.alias)}')">
               Reply
             </span>
           </div>
         </div>
       </div>
-    \`;
+    `;
 
     if (c.replies && c.replies.length > 0) {
       c.replies.forEach(r => {
@@ -429,8 +429,8 @@ export const Reader = {
     const heart = document.createElement('div');
     heart.className = 'floating-tea';
     heart.textContent = '❤️';
-    heart.style.left = \`\${event.clientX}px\`;
-    heart.style.top = \`\${event.clientY}px\`;
+    heart.style.left = `${event.clientX}px`;
+    heart.style.top = `${event.clientY}px`;
     document.body.appendChild(heart);
     
     // Play subtle sound if we had one
@@ -471,7 +471,7 @@ export const Reader = {
   prepareReply(commentId, alias) {
     this._replyToId = commentId;
     const input = document.getElementById('comment-input');
-    input.placeholder = \`Replying to \${alias}...\`;
+    input.placeholder = `Replying to ${alias}...`;
     input.focus();
   },
 
@@ -622,7 +622,7 @@ export const Reader = {
           <span style="margin-left:auto">${Utils.formatNumber(Utils.totalReactions(spill.reactions))} reactions</span>
         </div>
       </div>
-    \`;
+    `;
 
     const friendsList = document.getElementById('share-friends-list');
     if (friendsList) {
@@ -631,13 +631,13 @@ export const Reader = {
         friendsList.innerHTML = user.friends.map(fId => {
           const friend = Storage.getUserById(fId);
           if (!friend) return '';
-          return \`
-            <div style="display:flex; flex-direction:column; align-items:center; gap:var(--space-xs); cursor:pointer" onclick="Reader.sendToFriend('\${fId}', '\${Utils.escapeHtml(friend.alias)}')">
-              <div class="avatar-small" style="width:48px; height:48px; font-size:1.5rem;">\${friend.aliasEmoji || '👻'}</div>
-              <div style="font-size:var(--font-size-xs); font-weight:600; white-space:nowrap; max-width:60px; overflow:hidden; text-overflow:ellipsis;">\${Utils.escapeHtml(friend.alias)}</div>
+          return `
+            <div style="display:flex; flex-direction:column; align-items:center; gap:var(--space-xs); cursor:pointer" onclick="Reader.sendToFriend('${fId}', '${Utils.escapeHtml(friend.alias)}')">
+              <div class="avatar-small" style="width:48px; height:48px; font-size:1.5rem;">${friend.aliasEmoji || '👻'}</div>
+              <div style="font-size:var(--font-size-xs); font-weight:600; white-space:nowrap; max-width:60px; overflow:hidden; text-overflow:ellipsis;">${Utils.escapeHtml(friend.alias)}</div>
               <button class="btn btn-primary btn-sm" style="padding:4px 8px; font-size:0.7rem; margin-top:2px;">Send</button>
             </div>
-          \`;
+          `;
         }).join('');
         friendsList.style.display = 'flex';
       } else {
@@ -669,7 +669,7 @@ export const Reader = {
         timestamp: Date.now()
       });
       Storage.saveUserById(friend);
-      Utils.toast(\`📤 Sent to \${friendAlias}!\`, 'success');
+      Utils.toast(`📤 Sent to ${friendAlias}!`, 'success');
     }
   },
 

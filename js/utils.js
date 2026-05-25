@@ -72,6 +72,33 @@ export const Utils = {
     return num.toString();
   },
 
+  /** Format a Date into a short relative or absolute string. */
+  formatDate(date) {
+    if (!date) return '';
+    try {
+      const d = date instanceof Date ? date : new Date(date);
+      if (isNaN(d.getTime())) return '';
+      const now = Date.now();
+      const diffMs = now - d.getTime();
+      const diffMins = Math.floor(diffMs / 60000);
+      if (diffMins < 1) return 'Just now';
+      if (diffMins < 60) return `${diffMins}m ago`;
+      const diffHrs = Math.floor(diffMins / 60);
+      if (diffHrs < 24) return `${diffHrs}h ago`;
+      const diffDays = Math.floor(diffHrs / 24);
+      if (diffDays < 7) return `${diffDays}d ago`;
+      return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+    } catch { return ''; }
+  },
+
+  /** Validate that a URL is safe for rendering in img/src attributes. */
+  sanitizeUrl(url) {
+    if (!url || typeof url !== 'string') return '';
+    const trimmed = url.trim();
+    if (/^https?:\/\//i.test(trimmed) || /^blob:/i.test(trimmed)) return trimmed;
+    return '';
+  },
+
   /** Get a college object by ID. */
   getCollege(id) {
     if (!id) return null;
@@ -192,17 +219,12 @@ export const Utils = {
     };
   },
 
-  /**
-   * Parse text for mentions and hashtags
-   * @param {string} text - The already HTML-escaped text
-   * @returns {string} - HTML with styled tags
-   */
   parseText(text) {
     if (!text) return '';
-    // Highlight @usernames
-    text = text.replace(/(@[a-zA-Z0-9_]+)/g, '<span class="mention" style="color:var(--sky); cursor:pointer; font-weight:600;">$1</span>');
-    // Highlight #hashtags
-    text = text.replace(/(#[a-zA-Z0-9_]+)/g, '<span class="hashtag" style="color:var(--primary); cursor:pointer; font-weight:600;">$1</span>');
+    // Highlight @usernames (Route to profile by searching alias or if we don't have id, route to explore)
+    text = text.replace(/(@[a-zA-Z0-9_]+)/g, '<span class="mention" style="color:var(--sky); cursor:pointer; font-weight:600;" onclick="App.navigate(\'explore\', \'$1\'); event.stopPropagation();">$1</span>');
+    // Highlight #hashtags (Route to explore search)
+    text = text.replace(/(#[a-zA-Z0-9_]+)/g, '<span class="hashtag" style="color:var(--primary); cursor:pointer; font-weight:600;" onclick="App.navigate(\'explore\', \'$1\'); event.stopPropagation();">$1</span>');
     return text;
   }
 };

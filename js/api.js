@@ -264,6 +264,60 @@ export const API = {
       .subscribe();
   },
 
+  subscribeToChatChannel(chatId, messageCallback, typingCallback) {
+    if (!this.isLive || !this.client) return null;
+    const channel = this.client.channel(`messages-${chatId}`, {
+      config: {
+        broadcast: { ack: false },
+      },
+    })
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'messages', filter: `chat_id=eq.${chatId}` },
+        (payload) => {
+          if (messageCallback) messageCallback(payload.new);
+        }
+      )
+      .on(
+        'broadcast',
+        { event: 'typing' },
+        (payload) => {
+          if (typingCallback) typingCallback(payload.payload);
+        }
+      )
+      .subscribe();
+    return channel;
+  },
+
+  async broadcastTyping(channel, userId) {
+    if (!this.isLive || !channel) return;
+    await channel.send({
+      type: 'broadcast',
+      event: 'typing',
+      payload: { userId: userId }
+    });
+  },
+
+  subscribeToFriendships(callback) {
+    if (!this.isLive || !this.client) return null;
+    const channel = this.client.channel(`friendships-updates`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'friendships' },
+        (payload) => {
+          // Check if it involves us
+          this.getCurrentUserId().then(authId => {
+             const row = payload.new || payload.old;
+             if (row && (row.requester_id === authId || row.addressee_id === authId)) {
+               callback(payload);
+             }
+          });
+        }
+      )
+      .subscribe();
+    return channel;
+  },
+
   _normalizeUsername(value) {
     return String(value || '')
       .trim()
@@ -305,7 +359,7 @@ export const API = {
     if (!authId) return null;
 
     const cols =
-      'id, auth_id, username, real_name, college_name, department, section, dob, id_url, tea_points, verification_status, is_admin, created_at';
+      'id, auth_id, username, real_name, college_name, department, section, dob, id_url, tea_points, verification_status, is_admin, created_at, preferences';
     const { data: existing, error: fetchError } = await this.client
       .from('users')
       .select(cols)
@@ -360,6 +414,176 @@ export const API = {
   async getMyProfile(userId) {
     if (!this.isLive || !this.client) return null;
     return this.getOrCreateUserProfile(userId);
+  },
+
+  async syncUserPreferences(prefs) {
+    if (!this.isLive || !this.client) return false;
+    const authId = await this.getCurrentUserId();
+    if (!authId) return false;
+
+    // Use maybeSingle and only update if auth_id matches
+    const { error } = await this.client
+      .from('users')
+      .update({ preferences: prefs })
+      .eq('auth_id', authId);
+    
+    if (error) {
+      console.error('[API] Failed to sync user preferences:', error);
+      return false;
+    }
+    return true;
+  },
+
+  /* ─── CHATS & MESSAGES ─── */
+
+  async getChats() {
+    if (!this.isLive || !this.client) return [];
+    const authId = await this.getCurrentUserId();
+    if (!authId) return [];
+
+    const { data, error } = await this.client
+      .from('chats')
+      .select('id, participant_1, participant_2, updated_at')
+      .or(`participant_1.eq.${authId},participant_2.eq.${authId}`)
+      .order('updated_at', { ascending: false });
+
+    if (error) {
+      console.error('[API] Failed to fetch chats:', error);
+      return [];
+    }
+    return data || [];
+  },
+
+  async getOrCreateChat(otherUserId) {
+    if (!this.isLive || !this.client) return null;
+    const authId = await this.getCurrentUserId();
+    if (!authId || !otherUserId) return null;
+
+    // Supabase RLS allows us to see our chats.
+    const { data: existing, error } = await this.client
+      .from('chats')
+      .select('id')
+      .or(`and(participant_1.eq.${authId},participant_2.eq.${otherUserId}),and(participant_1.eq.${otherUserId},participant_2.eq.${authId})`)
+      .maybeSingle();
+
+    if (existing) return existing;
+
+    // Create new
+    const { data: created, error: createError } = await this.client
+      .from('chats')
+      .insert([{ participant_1: authId, participant_2: otherUserId }])
+      .select('id')
+      .maybeSingle();
+
+    if (createError) {
+      console.error('[API] Failed to create chat:', createError);
+      return null;
+    }
+    return created;
+  },
+
+  async getMessages(chatId) {
+    if (!this.isLive || !this.client) return [];
+    
+    const { data, error } = await this.client
+      .from('messages')
+      .select('id, chat_id, sender_id, text, read, created_at')
+      .eq('chat_id', chatId)
+      .order('created_at', { ascending: true });
+
+    if (error) {
+      console.error('[API] Failed to fetch messages:', error);
+      return [];
+    }
+    return data || [];
+  },
+
+  async sendMessage(chatId, text) {
+    if (!this.isLive || !this.client) return null;
+    const authId = await this.getCurrentUserId();
+    if (!authId) return null;
+
+    const { data, error } = await this.client
+      .from('messages')
+      .insert([{ chat_id: chatId, sender_id: authId, text }])
+      .select('*')
+      .maybeSingle();
+
+    if (error) {
+      console.error('[API] Failed to send message:', error);
+      return null;
+    }
+
+    // Update chat updated_at
+    this.client.from('chats').update({ updated_at: new Date().toISOString() }).eq('id', chatId).then();
+
+    return data;
+  },
+
+  async markMessagesAsRead(chatId, otherUserId) {
+    if (!this.isLive || !this.client) return;
+    const authId = await this.getCurrentUserId();
+    if (!authId) return;
+
+    await this.client
+      .from('messages')
+      .update({ read: true })
+      .eq('chat_id', chatId)
+      .eq('sender_id', otherUserId)
+      .eq('read', false);
+  },
+
+  /* ─── FRIENDSHIPS ─── */
+
+  async getFriendships() {
+    if (!this.isLive || !this.client) return [];
+    const authId = await this.getCurrentUserId();
+    if (!authId) return [];
+
+    const { data, error } = await this.client
+      .from('friendships')
+      .select('id, requester_id, addressee_id, status, created_at')
+      .or(`requester_id.eq.${authId},addressee_id.eq.${authId}`);
+
+    if (error) {
+      console.error('[API] Failed to fetch friendships:', error);
+      return [];
+    }
+    return data || [];
+  },
+
+  async sendFriendRequest(otherUserId) {
+    if (!this.isLive || !this.client) return false;
+    const authId = await this.getCurrentUserId();
+    if (!authId || authId === otherUserId) return false;
+
+    const { error } = await this.client
+      .from('friendships')
+      .insert([{ requester_id: authId, addressee_id: otherUserId, status: 'pending' }]);
+
+    if (error) {
+      console.error('[API] Failed to send friend request:', error);
+      return false;
+    }
+    return true;
+  },
+
+  async updateFriendshipStatus(otherUserId, status) {
+    if (!this.isLive || !this.client) return false;
+    const authId = await this.getCurrentUserId();
+    if (!authId) return false;
+
+    // Supabase allows updates via RLS if you're the addressee or requester
+    const { error } = await this.client
+      .from('friendships')
+      .update({ status })
+      .or(`and(requester_id.eq.${authId},addressee_id.eq.${otherUserId}),and(requester_id.eq.${otherUserId},addressee_id.eq.${authId})`);
+
+    if (error) {
+      console.error('[API] Failed to update friendship status:', error);
+      return false;
+    }
+    return true;
   },
 
   async _requireAdmin() {
@@ -447,6 +671,31 @@ export const API = {
       }
       return data || [];
     }
+  },
+
+  async searchUsers(query) {
+    if (!this.isLive || !this.client || !query) return [];
+
+    // Sanitize LIKE/ILIKE special characters to prevent wildcard injection
+    const sanitized = String(query).replace(/[%_\\]/g, c => '\\' + c);
+    
+    const { data, error } = await this.client
+      .from('users')
+      .select('id, auth_id, username, college_name, id_url')
+      .ilike('username', `%${sanitized}%`)
+      .limit(10);
+      
+    if (error) {
+      console.warn('[API] searchUsers error:', error);
+      return [];
+    }
+    
+    return (data || []).map(u => ({
+      id: u.auth_id || u.id,
+      alias: u.username || 'Unknown',
+      collegeName: u.college_name || '',
+      aliasEmoji: '👤'
+    }));
   },
 
   async setUserVerificationStatus(authId, status) {

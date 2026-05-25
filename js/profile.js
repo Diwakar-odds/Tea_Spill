@@ -22,29 +22,47 @@ export const Profile = {
     }
     const spills = Storage.getSpills();
     let dbProfile = null;
+    let friendshipStatus = null; // 'none', 'pending_sent', 'pending_received', 'friends'
 
-    if (isMe && window.API && API.isLive && typeof API.getMyProfile === 'function') {
-      try {
-        dbProfile = await API.getMyProfile();
-        if (dbProfile) {
-          const mergedUser = { ...user };
-          if (dbProfile.username) mergedUser.alias = dbProfile.username;
-          if (typeof dbProfile.tea_points === 'number') mergedUser.teaPoints = dbProfile.tea_points;
-          if (dbProfile.college_name) mergedUser.collegeName = dbProfile.college_name;
-          if (dbProfile.department) mergedUser.department = dbProfile.department;
-          if (dbProfile.section) mergedUser.section = dbProfile.section;
-          if (!mergedUser.joined && dbProfile.created_at) mergedUser.joined = dbProfile.created_at;
-          user = mergedUser;
-          Storage.saveUser(user, true);
+    if (window.API && API.isLive) {
+      if (isMe && typeof API.getMyProfile === 'function') {
+        try {
+          dbProfile = await API.getMyProfile();
+          if (dbProfile) {
+            const mergedUser = { ...user };
+            if (dbProfile.username) mergedUser.alias = dbProfile.username;
+            if (typeof dbProfile.tea_points === 'number') mergedUser.teaPoints = dbProfile.tea_points;
+            if (dbProfile.college_name) mergedUser.collegeName = dbProfile.college_name;
+            if (dbProfile.department) mergedUser.department = dbProfile.department;
+            if (dbProfile.section) mergedUser.section = dbProfile.section;
+            if (!mergedUser.joined && dbProfile.created_at) mergedUser.joined = dbProfile.created_at;
+            user = mergedUser;
+            Storage.saveUser(user, true);
+          }
+        } catch (err) {
+          console.warn('[Profile] Failed to load live profile data:', err);
         }
-      } catch (err) {
-        console.warn('[Profile] Failed to load live profile data:', err);
+      } else if (!isMe && typeof API.searchUsers === 'function') {
+        try {
+          const friendships = await API.getFriendships();
+          const authId = await API.getCurrentUserId();
+          const rel = friendships.find(f => f.requester_id === userId || f.addressee_id === userId);
+          if (rel) {
+            if (rel.status === 'accepted') friendshipStatus = 'friends';
+            else if (rel.status === 'pending') {
+              if (rel.requester_id === authId) friendshipStatus = 'pending_sent';
+              else friendshipStatus = 'pending_received';
+            }
+          }
+        } catch (err) {
+          console.warn('[Profile] Failed to load live friendships:', err);
+        }
       }
     }
 
     const joinedSource = dbProfile?.created_at || user.joined || new Date().toISOString();
     const joinedLabel = new Date(joinedSource).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
-    const verificationStatus = String(dbProfile?.verification_status || App.verificationStatus || 'unverified').toLowerCase();
+    const verificationStatus = String(dbProfile?.verification_status || (typeof App !== 'undefined' && App.verificationStatus) || 'unverified').toLowerCase();
     const verificationLabel = verificationStatus.charAt(0).toUpperCase() + verificationStatus.slice(1);
     const accountRole = dbProfile?.is_admin ? 'Admin' : 'User';
     const collegeName = dbProfile?.college_name || user.collegeName || 'Not submitted';
@@ -58,9 +76,7 @@ export const Profile = {
         ? 'badge-emerald'
         : verificationStatus === 'pending'
           ? 'badge-amber'
-          : verificationStatus === 'banned'
-            ? 'badge-purple'
-            : '';
+          : 'badge-rose';
 
     // Calculate derived stats
     user.mySpillIds = user.mySpillIds || [];
@@ -83,6 +99,33 @@ export const Profile = {
     ];
     const userBadges = allBadges.filter(b => user.badges.includes(b.id));
     const lockedBadges = allBadges.filter(b => !user.badges.includes(b.id));
+
+    const isLiveMode = window.API && API.isLive;
+    let friendButtonHtml = '';
+
+    if (isLiveMode && friendshipStatus !== null) {
+      if (friendshipStatus === 'friends') {
+         friendButtonHtml = `<button class="btn btn-secondary" style="border-radius: 20px;" onclick="Storage.removeFriend('${currentUser.id}', '${userId}'); Profile.render('${userId}')">👥 Friends</button>
+                    <button class="btn btn-primary btn-glow" style="border-radius: 20px;" onclick="App.navigate('chat-thread', '${userId}')">💬 Message</button>`;
+      } else if (friendshipStatus === 'pending_sent') {
+         friendButtonHtml = `<button class="btn btn-secondary" style="border-radius: 20px;">⏳ Request Sent</button>`;
+      } else if (friendshipStatus === 'pending_received') {
+         friendButtonHtml = `<button class="btn btn-primary btn-glow" style="border-radius: 20px;" onclick="Storage.acceptFriendRequest('${userId}', '${currentUser.id}'); Profile.render('${userId}')">Accept Request</button>`;
+      }
+    } else {
+      if (currentUser.friends && currentUser.friends.includes(userId)) {
+         friendButtonHtml = `<button class="btn btn-secondary" style="border-radius: 20px;" onclick="Storage.removeFriend('${currentUser.id}', '${userId}'); Profile.render('${userId}')">👥 Friends</button>
+                    <button class="btn btn-primary btn-glow" style="border-radius: 20px;" onclick="App.navigate('chat-thread', '${userId}')">💬 Message</button>`;
+      } else if (currentUser.friendRequestsSent && currentUser.friendRequestsSent.includes(userId)) {
+         friendButtonHtml = `<button class="btn btn-secondary" style="border-radius: 20px;">⏳ Request Sent</button>`;
+      } else if (currentUser.friendRequestsReceived && currentUser.friendRequestsReceived.includes(userId)) {
+         friendButtonHtml = `<button class="btn btn-primary btn-glow" style="border-radius: 20px;" onclick="Storage.acceptFriendRequest('${userId}', '${currentUser.id}'); Profile.render('${userId}')">Accept Request</button>`;
+      }
+    }
+
+    if (!friendButtonHtml) {
+       friendButtonHtml = `<button class="btn btn-primary btn-glow" style="border-radius: 20px;" onclick="Storage.sendFriendRequest('${currentUser.id}', '${userId}'); setTimeout(()=>Profile.render('${userId}'), 500)">➕ Add Friend</button>`;
+    }
 
     page.innerHTML = `
       <div class="profile-header-section">
@@ -113,15 +156,7 @@ export const Profile = {
 
         ${!isMe ? `
           <div style="margin-top:var(--space-lg); display:flex; justify-content:center; gap:var(--space-sm);">
-            ${currentUser.friends && currentUser.friends.includes(userId) 
-                ? `<button class="btn btn-secondary" style="border-radius: 20px;">👥 Friends</button>
-                   <button class="btn btn-primary btn-glow" style="border-radius: 20px;" onclick="App.navigate('chat-thread', '${userId}')">💬 Message</button>`
-                : currentUser.friendRequestsSent && currentUser.friendRequestsSent.includes(userId)
-                ? `<button class="btn btn-secondary" style="border-radius: 20px;">⏳ Request Sent</button>`
-                : currentUser.friendRequestsReceived && currentUser.friendRequestsReceived.includes(userId)
-                ? `<button class="btn btn-primary btn-glow" style="border-radius: 20px;" onclick="Storage.acceptFriendRequest('${userId}', '${currentUser.id}'); Profile.render('${userId}')">Accept Request</button>`
-                : `<button class="btn btn-primary btn-glow" style="border-radius: 20px;" onclick="Storage.sendFriendRequest('${currentUser.id}', '${userId}'); Profile.render('${userId}')">➕ Add Friend</button>`
-            }
+            ${friendButtonHtml}
             <button class="btn btn-secondary" style="border-radius: 20px; color: var(--rose);" onclick="Profile.blockUser('${userId}')">🚫 Block</button>
           </div>
         ` : ''}
@@ -215,11 +250,11 @@ export const Profile = {
                 const spill = spills.find(s => s.id === id);
                 return spill ? Feed._spillCard(spill) : '';
               }).join('')
-            : \`<div class="empty-state">
+            : `<div class="empty-state">
                  <div class="empty-state-icon">📌</div>
                  <div class="empty-state-title">No saved spills yet</div>
                  <div class="empty-state-text">Save interesting tea from the reader view!</div>
-               </div>\`
+               </div>`
           }
         </div>
       </div>

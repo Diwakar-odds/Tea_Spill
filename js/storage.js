@@ -101,25 +101,47 @@ export const Storage = {
     };
   },
 
+  _cloudSyncTimer: null,
+
   saveUser(user, skipCloudSync = false) { 
     this.set('user', user); 
     
     // Cross-device sync stores only minimal public profile fields.
+    // Debounced to prevent Supabase rate-limiting on rapid state changes.
     if (!skipCloudSync && window.API && API.client) {
-      const safeProfile = {
-        alias: user.alias,
-        aliasEmoji: user.aliasEmoji,
-        teaPoints: user.teaPoints || 0,
-        spills: user.spills || 0,
-        reactions: user.reactions || 0,
-        joined: user.joined || new Date().toISOString(),
-        collegeName: user.collegeName || null,
-        department: user.department || null
-      };
+      clearTimeout(this._cloudSyncTimer);
+      this._cloudSyncTimer = setTimeout(() => {
+        const u = this.getUser(); // Read fresh to batch all recent changes
 
-      API.client.auth.updateUser({ 
-        data: { tea_profile: safeProfile } 
-      }).catch(err => console.warn('[Cloud Sync] Meta backup failed:', err));
+        const safeProfile = {
+          alias: u.alias,
+          aliasEmoji: u.aliasEmoji,
+          teaPoints: u.teaPoints || 0,
+          spills: u.spills || 0,
+          reactions: u.reactions || 0,
+          joined: u.joined || new Date().toISOString(),
+          collegeName: u.collegeName || null,
+          department: u.department || null
+        };
+
+        API.client.auth.updateUser({ 
+          data: { tea_profile: safeProfile } 
+        }).catch(err => console.warn('[Cloud Sync] Meta backup failed:', err));
+
+        const preferences = {
+          savedSpills: u.savedSpills || [],
+          mySpillIds: u.mySpillIds || [],
+          myReactions: u.myReactions || {},
+          badges: u.badges || [],
+          blockedUsers: u.blockedUsers || [],
+          followedPages: u.followedPages || [],
+          joinedGroups: u.joinedGroups || [],
+          subscribedChannels: u.subscribedChannels || [],
+          reportedSpills: u.reportedSpills || []
+        };
+        
+        API.syncUserPreferences(preferences);
+      }, 1500); // 1.5s debounce — batches rapid saves
     }
   },
 
@@ -172,6 +194,9 @@ export const Storage = {
   },
 
   sendFriendRequest(fromId, toId) {
+    if (window.API && API.isLive) {
+      API.sendFriendRequest(toId);
+    }
     const fromUser = this.getUserById(fromId);
     const toUser = this.getUserById(toId);
     if (!fromUser || !toUser) return;
@@ -199,6 +224,10 @@ export const Storage = {
   },
 
   acceptFriendRequest(fromId, toId) {
+    if (window.API && API.isLive) {
+      // fromId is the requester, toId is the addressee (us)
+      API.updateFriendshipStatus(fromId, 'accepted');
+    }
     const fromUser = this.getUserById(fromId);
     const toUser = this.getUserById(toId);
     if (!fromUser || !toUser) return;
@@ -230,6 +259,9 @@ export const Storage = {
   },
 
   declineFriendRequest(fromId, toId) {
+    if (window.API && API.isLive) {
+      API.updateFriendshipStatus(fromId, 'declined');
+    }
     const toUser = this.getUserById(toId);
     const fromUser = this.getUserById(fromId);
     if (toUser) {
@@ -239,6 +271,25 @@ export const Storage = {
     if (fromUser) {
       fromUser.friendRequestsSent = fromUser.friendRequestsSent.filter(id => id !== toId);
       this.saveUserById(fromUser);
+    }
+  },
+
+  removeFriend(userId, friendId) {
+    if (window.API && API.isLive) {
+      // Deleting a friend is technically a status update or delete record, we map to "declined" or just delete it
+      // but in our DB it's probably best to just delete or set declined. Let's say declined for now.
+      API.updateFriendshipStatus(friendId, 'declined');
+    }
+    const user = this.getUserById(userId);
+    const friend = this.getUserById(friendId);
+
+    if (user) {
+      user.friends = user.friends.filter(id => id !== friendId);
+      this.saveUserById(user);
+    }
+    if (friend) {
+      friend.friends = friend.friends.filter(id => id !== userId);
+      this.saveUserById(friend);
     }
   },
 

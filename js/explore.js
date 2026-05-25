@@ -10,7 +10,7 @@ import { CATEGORIES } from './data.js';
 
 export const Explore = {
 
-  render() {
+  render(initialQuery) {
     const page = document.getElementById('page-explore');
     const spills = Storage.getSpills();
     const colleges = Storage.getColleges();
@@ -36,6 +36,8 @@ export const Explore = {
     const totalReactions = spills.reduce((sum, s) => sum + Utils.totalReactions(s.reactions), 0);
     const totalComments = spills.reduce((sum, s) => sum + (s.comments?.length || 0), 0);
 
+    const safeQuery = initialQuery ? Utils.escapeHtml(initialQuery) : '';
+
     page.innerHTML = `
       <div class="section-header">
         <div>
@@ -45,8 +47,9 @@ export const Explore = {
       </div>
 
       <div class="search-bar">
-        <input type="search" id="explore-search" placeholder="Search for tea..." />
+        <input type="search" id="explore-search" placeholder="Search for tea..." value="${safeQuery}" />
       </div>
+
 
       <!-- Weekly Stats Banner -->
       <div class="daily-challenge" style="margin-bottom:var(--space-2xl);background:linear-gradient(135deg,#7c3aed,#4c1d95)">
@@ -157,7 +160,7 @@ export const Explore = {
     let debounce = null;
     searchInput.addEventListener('input', () => {
       clearTimeout(debounce);
-      debounce = setTimeout(() => {
+      debounce = setTimeout(async () => {
         const q = searchInput.value.toLowerCase().trim();
         const resultsContainer = document.getElementById('explore-search-results');
         const resultsList = document.getElementById('search-results-list');
@@ -168,15 +171,22 @@ export const Explore = {
         }
 
         const spillResults = spills.filter(s =>
-          s.title.toLowerCase().includes(q) ||
-          s.body.toLowerCase().includes(q) ||
-          s.alias.toLowerCase().includes(q)
+          (s.title || '').toLowerCase().includes(q) ||
+          (s.body || '').toLowerCase().includes(q) ||
+          (s.alias || '').toLowerCase().includes(q)
         ).slice(0, 10);
 
-        const allUsers = Storage.getAllUsers();
-        const userResults = allUsers.filter(u => 
-          u.alias.toLowerCase().includes(q) && u.id !== Storage.getUser().id
-        ).slice(0, 5);
+        let userResults = [];
+        if (window.API && API.isLive) {
+          userResults = await API.searchUsers(q);
+          const currentId = await API.getCurrentUserId();
+          userResults = userResults.filter(u => u.id !== currentId);
+        } else {
+          const allUsers = Storage.getAllUsers();
+          userResults = allUsers.filter(u => 
+            u.alias && u.alias.toLowerCase().includes(q) && u.id !== Storage.getUser().id
+          ).slice(0, 5);
+        }
 
         resultsContainer.classList.remove('hidden');
         
@@ -190,7 +200,7 @@ export const Explore = {
                 <div class="avatar-small">${u.aliasEmoji || '👻'}</div>
                 <div>
                   <div style="font-weight:600">${Utils.escapeHtml(u.alias)}</div>
-                  <div style="font-size:var(--font-size-xs); color:var(--text-tertiary)">${u.collegeName || 'Unknown College'}</div>
+                  <div style="font-size:var(--font-size-xs); color:var(--text-tertiary)">${Utils.escapeHtml(u.collegeName || 'Unknown College')}</div>
                 </div>
               </div>
             `;
@@ -207,5 +217,9 @@ export const Explore = {
 
       }, 300);
     });
+
+    if (initialQuery) {
+       searchInput.dispatchEvent(new Event('input'));
+    }
   }
 };
