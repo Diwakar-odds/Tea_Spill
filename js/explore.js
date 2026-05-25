@@ -46,8 +46,9 @@ export const Explore = {
         </div>
       </div>
 
-      <div class="search-bar">
-        <input type="search" id="explore-search" placeholder="Search for tea..." value="${safeQuery}" />
+      <div class="search-bar" style="position:relative">
+        <input type="search" id="explore-search" placeholder="Search for tea..." value="${safeQuery}" autocomplete="off" />
+        <div id="search-dropdown" class="hidden"></div>
       </div>
 
       <div id="explore-default-content">
@@ -124,8 +125,12 @@ export const Explore = {
 
       <!-- Search Results (hidden by default) -->
       <div id="explore-search-results" class="hidden" style="margin-top:var(--space-2xl)">
-        <h2 class="section-title" style="font-size:var(--font-size-lg);margin-bottom:var(--space-lg)">🔍 Search Results</h2>
-        <div class="feed-list" id="search-results-list"></div>
+        <div class="search-tabs">
+          <div class="search-tab active" data-tab="accounts">Accounts</div>
+          <div class="search-tab" data-tab="spills">Spills</div>
+        </div>
+        <div id="search-results-accounts"></div>
+        <div id="search-results-spills" class="hidden"></div>
       </div>
     `;
 
@@ -156,42 +161,47 @@ export const Explore = {
 
     // College leaderboard items already handled globally
 
-    // Search
-    const searchInput = document.getElementById('explore-search');
-    let debounce = null;
+    // Tabs Logic
+    const tabs = document.querySelectorAll('.search-tab');
+    const accountsContainer = document.getElementById('search-results-accounts');
+    const spillsContainer = document.getElementById('search-results-spills');
     
-    // Dismiss keyboard on Enter
-    searchInput.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        searchInput.blur();
-      }
+    tabs.forEach(tab => {
+      tab.addEventListener('click', () => {
+        tabs.forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+        if (tab.dataset.tab === 'accounts') {
+          accountsContainer.classList.remove('hidden');
+          spillsContainer.classList.add('hidden');
+        } else {
+          accountsContainer.classList.add('hidden');
+          spillsContainer.classList.remove('hidden');
+        }
+      });
     });
 
+    // Search Logic
+    const searchInput = document.getElementById('explore-search');
+    const searchDropdown = document.getElementById('search-dropdown');
+    let debounce = null;
+
+    // 1) Live Autocomplete (Dropdown)
     searchInput.addEventListener('input', () => {
       clearTimeout(debounce);
-      debounce = setTimeout(async () => {
-        const q = searchInput.value.toLowerCase().trim();
-        const resultsContainer = document.getElementById('explore-search-results');
-        const resultsList = document.getElementById('search-results-list');
+      const q = searchInput.value.toLowerCase().trim();
+      
+      if (q.length < 2) {
+        searchDropdown.classList.add('hidden');
         const defaultContent = document.getElementById('explore-default-content');
-
-        if (q.length < 2) {
-          resultsContainer.classList.add('hidden');
+        const resultsContainer = document.getElementById('explore-search-results');
+        if (q.length === 0) {
           if (defaultContent) defaultContent.classList.remove('hidden');
-          return;
+          resultsContainer.classList.add('hidden');
         }
+        return;
+      }
 
-        if (defaultContent) defaultContent.classList.add('hidden');
-        resultsContainer.classList.remove('hidden');
-
-        const currentSpills = Storage.getSpills();
-        const spillResults = currentSpills.filter(s =>
-          (s.title || '').toLowerCase().includes(q) ||
-          (s.body || '').toLowerCase().includes(q) ||
-          (s.alias || '').toLowerCase().includes(q)
-        ).slice(0, 10);
-
+      debounce = setTimeout(async () => {
         let userResults = [];
         if (window.API && API.isLive) {
           userResults = await API.searchUsers(q);
@@ -203,13 +213,73 @@ export const Explore = {
             u.alias && u.alias.toLowerCase().includes(q) && u.id !== Storage.getUser().id
           ).slice(0, 5);
         }
-        
-        let html = '';
+
         if (userResults.length > 0) {
-          html += `<h3 class="section-title" style="font-size:var(--font-size-md);margin-bottom:var(--space-md)">👥 People</h3>`;
-          html += `<div style="display:flex; flex-direction:column; gap:var(--space-sm); margin-bottom:var(--space-lg)">`;
-          userResults.forEach(u => {
-            html += `
+          searchDropdown.innerHTML = userResults.map(u => `
+            <div class="search-dropdown-item" onclick="App.navigate('profile', '${u.id}')">
+              <div class="avatar-small">${u.aliasEmoji || '👻'}</div>
+              <div>
+                <div style="font-weight:600">${Utils.escapeHtml(u.alias)}</div>
+                <div style="font-size:var(--font-size-xs); color:var(--text-tertiary)">${Utils.escapeHtml(u.collegeName || 'Unknown College')}</div>
+              </div>
+            </div>
+          `).join('');
+          searchDropdown.classList.remove('hidden');
+        } else {
+          searchDropdown.innerHTML = `<div style="padding:var(--space-md); color:var(--text-tertiary); text-align:center">No accounts found</div>`;
+          searchDropdown.classList.remove('hidden');
+        }
+      }, 300);
+    });
+
+    // 2) Comprehensive Search (Enter)
+    searchInput.addEventListener('keydown', async (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        searchInput.blur();
+        searchDropdown.classList.add('hidden');
+
+        const q = searchInput.value.toLowerCase().trim();
+        if (q.length < 2) return;
+
+        const defaultContent = document.getElementById('explore-default-content');
+        const resultsContainer = document.getElementById('explore-search-results');
+        
+        if (defaultContent) defaultContent.classList.add('hidden');
+        resultsContainer.classList.remove('hidden');
+
+        // Render Spills
+        const currentSpills = Storage.getSpills();
+        const spillResults = currentSpills.filter(s =>
+          (s.title || '').toLowerCase().includes(q) ||
+          (s.body || '').toLowerCase().includes(q) ||
+          (s.alias || '').toLowerCase().includes(q)
+        );
+
+        if (spillResults.length > 0) {
+          spillsContainer.innerHTML = `<div style="margin-top:var(--space-md)">` + spillResults.map(s => Feed._spillCard(s)).join('') + `</div>`;
+        } else {
+          spillsContainer.innerHTML = `<div class="empty-state"><div class="empty-state-title">No spills found</div></div>`;
+        }
+
+        // Render Accounts
+        accountsContainer.innerHTML = '<div style="text-align:center; padding:var(--space-md)">Loading...</div>';
+        
+        let userResults = [];
+        if (window.API && API.isLive) {
+          userResults = await API.searchUsers(q);
+          const currentId = await API.getCurrentUserId();
+          userResults = userResults.filter(u => u.id !== currentId);
+        } else {
+          const allUsers = Storage.getAllUsers();
+          userResults = allUsers.filter(u => 
+            u.alias && u.alias.toLowerCase().includes(q) && u.id !== Storage.getUser().id
+          );
+        }
+
+        if (userResults.length > 0) {
+          accountsContainer.innerHTML = `<div style="display:flex; flex-direction:column; gap:var(--space-sm); margin-top:var(--space-md)">` + 
+            userResults.map(u => `
               <div onclick="App.navigate('profile', '${u.id}')" style="display:flex; align-items:center; gap:var(--space-md); padding:var(--space-sm); background:var(--bg-card); border-radius:12px; cursor:pointer">
                 <div class="avatar-small">${u.aliasEmoji || '👻'}</div>
                 <div>
@@ -217,19 +287,18 @@ export const Explore = {
                   <div style="font-size:var(--font-size-xs); color:var(--text-tertiary)">${Utils.escapeHtml(u.collegeName || 'Unknown College')}</div>
                 </div>
               </div>
-            `;
-          });
-          html += `</div>`;
+            `).join('') + `</div>`;
+        } else {
+          accountsContainer.innerHTML = `<div class="empty-state"><div class="empty-state-title">No accounts found</div></div>`;
         }
+      }
+    });
 
-        if (spillResults.length > 0) {
-          html += `<h3 class="section-title" style="font-size:var(--font-size-md);margin-bottom:var(--space-md)">☕ Spills</h3>`;
-          html += spillResults.map(s => Feed._spillCard(s)).join('');
-        }
-
-        resultsList.innerHTML = html || `<div class="empty-state"><div class="empty-state-icon">🔍</div><div class="empty-state-title">No results for "${Utils.escapeHtml(q)}"</div></div>`;
-
-      }, 300);
+    // Close dropdown on click outside
+    document.addEventListener('click', (e) => {
+      if (searchDropdown && !e.target.closest('.search-bar')) {
+        searchDropdown.classList.add('hidden');
+      }
     });
 
     if (initialQuery) {
