@@ -170,7 +170,8 @@ export const Explore = {
           return;
         }
 
-        const spillResults = spills.filter(s =>
+        const currentSpills = Storage.getSpills();
+        const spillResults = currentSpills.filter(s =>
           (s.title || '').toLowerCase().includes(q) ||
           (s.body || '').toLowerCase().includes(q) ||
           (s.alias || '').toLowerCase().includes(q)

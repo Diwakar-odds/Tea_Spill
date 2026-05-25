@@ -681,8 +681,8 @@ export const API = {
     
     const { data, error } = await this.client
       .from('users')
-      .select('id, auth_id, username, college_name, id_url')
-      .ilike('username', `%${sanitized}%`)
+      .select('id, auth_id, username, real_name, college_name, id_url, preferences')
+      .or(`username.ilike.%${sanitized}%,real_name.ilike.%${sanitized}%`)
       .limit(10);
       
     if (error) {
@@ -692,9 +692,9 @@ export const API = {
     
     return (data || []).map(u => ({
       id: u.auth_id || u.id,
-      alias: u.username || 'Unknown',
+      alias: u.username || u.real_name || 'Unknown',
       collegeName: u.college_name || '',
-      aliasEmoji: '👤'
+      aliasEmoji: (u.preferences && u.preferences.aliasEmoji) ? u.preferences.aliasEmoji : '👤'
     }));
   },
 
