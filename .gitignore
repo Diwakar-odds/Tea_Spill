@@ -26,3 +26,4 @@ android/captures/
 # Environment
 .env
 .env.local
+dist/
