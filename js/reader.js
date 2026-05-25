@@ -626,50 +626,79 @@ export const Reader = {
 
     const friendsList = document.getElementById('share-friends-list');
     if (friendsList) {
-      const user = Storage.getUser();
-      if (user.friends && user.friends.length > 0) {
-        friendsList.innerHTML = user.friends.map(fId => {
-          const friend = Storage.getUserById(fId);
-          if (!friend) return '';
-          return `
-            <div style="display:flex; flex-direction:column; align-items:center; gap:var(--space-xs); cursor:pointer" onclick="Reader.sendToFriend('${fId}', '${Utils.escapeHtml(friend.alias)}')">
+      friendsList.innerHTML = '<div style="color:var(--text-muted); font-size:var(--font-size-sm); padding:var(--space-md);">Loading suggested users...</div>';
+      friendsList.style.display = 'flex';
+      
+      setTimeout(async () => {
+        let suggestedUsers = [];
+        if (window.API && API.isLive) {
+          suggestedUsers = await API.searchUsers('');
+          const currentId = await API.getCurrentUserId();
+          suggestedUsers = suggestedUsers.filter(u => u.id !== currentId).slice(0, 10);
+        } else {
+          const allUsers = Storage.getAllUsers();
+          suggestedUsers = allUsers.filter(u => u.id !== Storage.getUser().id).slice(0, 10);
+        }
+
+        if (suggestedUsers.length > 0) {
+          friendsList.innerHTML = suggestedUsers.map(friend => `
+            <div style="display:flex; flex-direction:column; align-items:center; gap:var(--space-xs); cursor:pointer" onclick="Reader.sendToFriend('${friend.id}', '${Utils.escapeHtml(friend.alias)}')">
               <div class="avatar-small" style="width:48px; height:48px; font-size:1.5rem;">${friend.aliasEmoji || '👻'}</div>
               <div style="font-size:var(--font-size-xs); font-weight:600; white-space:nowrap; max-width:60px; overflow:hidden; text-overflow:ellipsis;">${Utils.escapeHtml(friend.alias)}</div>
               <button class="btn btn-primary btn-sm" style="padding:4px 8px; font-size:0.7rem; margin-top:2px;">Send</button>
             </div>
-          `;
-        }).join('');
-        friendsList.style.display = 'flex';
-      } else {
-        friendsList.style.display = 'none';
-      }
+          `).join('');
+        } else {
+          friendsList.innerHTML = '<div style="color:var(--text-muted); font-size:var(--font-size-sm); padding:var(--space-md);">No users found to share with.</div>';
+        }
+      }, 0);
     }
 
     document.getElementById('share-modal').classList.remove('hidden');
   },
 
-  sendToFriend(friendId, friendAlias) {
+  async sendToFriend(friendId, friendAlias) {
     const user = Storage.getUser();
     const spills = Storage.getSpills();
     const spill = spills.find(s => s.id === this.currentSpillId);
     if (!spill) return;
 
-    const friend = Storage.getUserById(friendId);
-    if (friend) {
-      if (!friend.notifications) friend.notifications = [];
-      friend.notifications.push({
-        id: Utils.uid(),
-        type: 'share',
-        spillId: spill.id,
-        spillTitle: spill.title,
-        actorId: user.id,
-        actorName: user.alias,
-        read: false,
-        timeAgo: 'Just now',
-        timestamp: Date.now()
-      });
-      Storage.saveUserById(friend);
-      Utils.toast(`📤 Sent to ${friendAlias}!`, 'success');
+    const shareUrl = `${window.location.origin}${window.location.pathname}?spill=${spill.id}`;
+    const messageText = `☕ I thought you'd like this tea:\n\n"${spill.title}"\n${shareUrl}`;
+
+    if (window.API && API.isLive) {
+      Utils.toast(`📤 Sending to ${friendAlias}...`, 'info');
+      const chat = await API.getOrCreateChat(friendId);
+      if (chat && chat.id) {
+        const sent = await API.sendMessage(chat.id, messageText);
+        if (sent) {
+          Utils.toast(`✅ Sent to ${friendAlias}!`, 'success');
+        } else {
+          Utils.toast(`❌ Failed to send.`, 'error');
+        }
+      } else {
+        Utils.toast(`❌ Failed to create chat.`, 'error');
+      }
+    } else {
+      const friend = Storage.getUserById(friendId);
+      if (friend) {
+        if (!friend.notifications) friend.notifications = [];
+        friend.notifications.push({
+          id: Utils.uid(),
+          type: 'share',
+          spillId: spill.id,
+          spillTitle: spill.title,
+          actorId: user.id,
+          actorName: user.alias,
+          read: false,
+          timeAgo: 'Just now',
+          timestamp: Date.now()
+        });
+        Storage.saveUserById(friend);
+        Utils.toast(`✅ Sent to ${friendAlias}!`, 'success');
+      } else {
+        Utils.toast(`✅ Sent mock DM to ${friendAlias}!`, 'success');
+      }
     }
   },
 

@@ -543,8 +543,8 @@ export const Feed = {
     // Use our custom share modal in the Reader view
     App.navigate('reader', spillId);
     setTimeout(() => {
-      if (typeof Reader !== 'undefined' && Reader.openShare) {
-        Reader.openShare();
+      if (typeof Reader !== 'undefined' && Reader.shareCard) {
+        Reader.shareCard();
       }
     }, 120);
   },

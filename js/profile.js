@@ -15,13 +15,34 @@ export const Profile = {
     const currentUser = Storage.getUser();
     const isMe = !userId || userId === currentUser.id;
     let user = isMe ? currentUser : Storage.getUserById(userId);
+    let dbProfile = null;
     
+    if (!user && window.API && API.isLive) {
+      dbProfile = await API.getOrCreateUserProfile(userId);
+      if (dbProfile) {
+        user = {
+          id: dbProfile.auth_id,
+          alias: dbProfile.username,
+          aliasEmoji: dbProfile.preferences?.emoji || '👻',
+          collegeName: dbProfile.college_name,
+          department: dbProfile.department,
+          section: dbProfile.section,
+          teaPoints: dbProfile.tea_points,
+          joined: dbProfile.created_at,
+          verificationStatus: dbProfile.verification_status,
+          badges: [],
+          mySpillIds: [],
+          friends: []
+        };
+      }
+    }
+
     if (!user) {
       page.innerHTML = `<div class="empty-state">User not found.</div>`;
       return;
     }
+
     const spills = Storage.getSpills();
-    let dbProfile = null;
     let friendshipStatus = null; // 'none', 'pending_sent', 'pending_received', 'friends'
 
     if (window.API && API.isLive) {
