@@ -27,3 +27,8 @@ android/captures/
 .env
 .env.local
 dist/
+
+# Mock data & scripts (not for production)
+scripts/create-mock-users.mjs
+scripts/mock-users.sql
+
