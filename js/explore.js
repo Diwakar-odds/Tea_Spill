@@ -52,35 +52,12 @@ export const Explore = {
       </div>
 
       <div id="explore-default-content">
-      <!-- Weekly Stats Banner -->
-      <div class="daily-challenge" style="margin-bottom:var(--space-2xl);background:linear-gradient(135deg,#7c3aed,#4c1d95)">
-        <div class="daily-challenge-label">📊 Platform Stats</div>
-        <div style="display:flex;gap:var(--space-2xl);flex-wrap:wrap;margin-top:var(--space-sm)">
-          <div>
-            <div style="font-size:var(--font-size-xl);font-weight:800;color:#fff">${spills.length}</div>
-            <div style="font-size:var(--font-size-xs);opacity:0.7;color:#fff">Total Spills</div>
-          </div>
-          <div>
-            <div style="font-size:var(--font-size-xl);font-weight:800;color:#fff">${Utils.formatNumber(totalReactions)}</div>
-            <div style="font-size:var(--font-size-xs);opacity:0.7;color:#fff">Reactions</div>
-          </div>
-          <div>
-            <div style="font-size:var(--font-size-xl);font-weight:800;color:#fff">${totalComments}</div>
-            <div style="font-size:var(--font-size-xs);opacity:0.7;color:#fff">Comments</div>
-          </div>
-          <div>
-            <div style="font-size:var(--font-size-xl);font-weight:800;color:#fff">${colleges.length}</div>
-            <div style="font-size:var(--font-size-xs);opacity:0.7;color:#fff">Colleges</div>
-          </div>
-        </div>
-      </div>
-
       <!-- Categories -->
       <h2 class="section-title" style="font-size:var(--font-size-lg);margin-bottom:var(--space-lg)">📂 Categories</h2>
       <div class="explore-categories" id="explore-categories">
         ${CATEGORIES.map(c => `
           <div class="explore-cat-card" data-category="${c.id}">
-            <span class="explore-cat-emoji">${c.emoji}</span>
+            <span class="explore-cat-emoji" style="font-size: 1.5rem;">${c.emoji}</span>
             <div class="explore-cat-name">${c.name}</div>
             <div class="explore-cat-count">${Utils.categoryCount(spills, c.id)} spills</div>
           </div>
@@ -121,6 +98,30 @@ export const Explore = {
         `).join('')}
       </div>
       ` : ''}
+
+      <!-- Weekly Stats Banner (Moved to bottom) -->
+      <div class="daily-challenge" style="margin-top:var(--space-3xl);margin-bottom:var(--space-2xl);background:linear-gradient(135deg,#7c3aed,#4c1d95)">
+        <div class="daily-challenge-label">📊 Platform Stats</div>
+        <div style="display:flex;gap:var(--space-2xl);flex-wrap:wrap;margin-top:var(--space-sm)">
+          <div>
+            <div style="font-size:var(--font-size-xl);font-weight:800;color:#fff">${spills.length}</div>
+            <div style="font-size:var(--font-size-xs);opacity:0.7;color:#fff">Total Spills</div>
+          </div>
+          <div>
+            <div style="font-size:var(--font-size-xl);font-weight:800;color:#fff">${Utils.formatNumber(totalReactions)}</div>
+            <div style="font-size:var(--font-size-xs);opacity:0.7;color:#fff">Reactions</div>
+          </div>
+          <div>
+            <div style="font-size:var(--font-size-xl);font-weight:800;color:#fff">${totalComments}</div>
+            <div style="font-size:var(--font-size-xs);opacity:0.7;color:#fff">Comments</div>
+          </div>
+          <div>
+            <div style="font-size:var(--font-size-xl);font-weight:800;color:#fff">${colleges.length}</div>
+            <div style="font-size:var(--font-size-xs);opacity:0.7;color:#fff">Colleges</div>
+          </div>
+        </div>
+      </div>
+
       </div>
 
       <!-- Search Results (hidden by default) -->
