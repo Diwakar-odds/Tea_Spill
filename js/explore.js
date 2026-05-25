@@ -50,7 +50,7 @@ export const Explore = {
         <input type="search" id="explore-search" placeholder="Search for tea..." value="${safeQuery}" />
       </div>
 
-
+      <div id="explore-default-content">
       <!-- Weekly Stats Banner -->
       <div class="daily-challenge" style="margin-bottom:var(--space-2xl);background:linear-gradient(135deg,#7c3aed,#4c1d95)">
         <div class="daily-challenge-label">📊 Platform Stats</div>
@@ -120,6 +120,7 @@ export const Explore = {
         `).join('')}
       </div>
       ` : ''}
+      </div>
 
       <!-- Search Results (hidden by default) -->
       <div id="explore-search-results" class="hidden" style="margin-top:var(--space-2xl)">
@@ -173,11 +174,16 @@ export const Explore = {
         const q = searchInput.value.toLowerCase().trim();
         const resultsContainer = document.getElementById('explore-search-results');
         const resultsList = document.getElementById('search-results-list');
+        const defaultContent = document.getElementById('explore-default-content');
 
         if (q.length < 2) {
           resultsContainer.classList.add('hidden');
+          if (defaultContent) defaultContent.classList.remove('hidden');
           return;
         }
+
+        if (defaultContent) defaultContent.classList.add('hidden');
+        resultsContainer.classList.remove('hidden');
 
         const currentSpills = Storage.getSpills();
         const spillResults = currentSpills.filter(s =>
@@ -197,8 +203,6 @@ export const Explore = {
             u.alias && u.alias.toLowerCase().includes(q) && u.id !== Storage.getUser().id
           ).slice(0, 5);
         }
-
-        resultsContainer.classList.remove('hidden');
         
         let html = '';
         if (userResults.length > 0) {
