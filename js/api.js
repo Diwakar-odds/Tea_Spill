@@ -1075,6 +1075,10 @@ export const API = {
       if (error) throw error;
       return true;
     } catch (err) {
+      if (err.code === '23503') {
+         // Silently handle mock spill comment failure
+         return false;
+      }
       console.error('[API] postComment error:', err);
       return false;
     }

@@ -146,7 +146,7 @@ export const Reader = {
               <span>Comments (${cloudComments.length})</span>
             </button>
 
-            <button class="post-action-btn" onclick="Reader.shareCard()">
+            <button class="post-action-btn" onclick="Reader.shareCardFromMenu(event)">
               <span class="post-action-icon">📤</span>
               <span>Share</span>
             </button>

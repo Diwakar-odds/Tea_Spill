@@ -234,15 +234,16 @@ window.Chat = {
         <div class="chat-messages" id="chat-messages" style="flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:var(--space-sm); padding-right:var(--space-sm);">
     `;
 
+    let currentAuthId = user.id;
+    if (window.API && API.isLive) {
+      currentAuthId = await API.getCurrentUserId() || user.id;
+    }
+
     if (messages.length === 0) {
       html += `<div style="text-align:center; color:var(--text-muted); margin:auto 0;">This is the beginning of your chat history.</div>`;
     } else {
-      const authUserId = (window.API && API.isLive) && API.client.auth.session() ? API.client.auth.session().user.id : user.id;
-      
       messages.forEach(m => {
-        // Fallback checks just in case session isn't loaded synchronously
-        const currentUserId = window.API && API.isLive && API.client.auth.session() ? API.client.auth.session().user.id : user.id;
-        const isMe = m.senderId === currentUserId;
+        const isMe = m.senderId === currentAuthId;
         const readStatus = isMe && m.read ? '<span style="font-size:10px; margin-left:4px;">✓✓</span>' : '';
         
         // Render GIF if the text contains a tenor/giphy link
