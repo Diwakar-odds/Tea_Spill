@@ -31,12 +31,14 @@ export const App = {
     await Storage.loadCollegesJSON();
 
     // Splash screen → then decide: onboarding or straight to app
+    // Reduced from 1800ms to 600ms — the splash is purely decorative.
     setTimeout(async () => {
       try {
         const splash = document.getElementById('splash-screen');
         if (splash) splash.classList.add('hidden');
 
-        const withTimeout = (promise, ms = 6000) => Promise.race([
+        // 10s timeout — Capacitor WebViews on cold-start can be very slow
+        const withTimeout = (promise, ms = 10000) => Promise.race([
           promise,
           new Promise((_, reject) => setTimeout(() => reject(new Error('NETWORK_TIMEOUT')), ms))
         ]);
@@ -185,19 +187,22 @@ export const App = {
       } catch (error) {
         console.error('[App] Bootstrap error:', error);
         
-        // Fallback to offline mode if we have a cached local profile
-        if (Storage.getUser().id) {
-          console.warn('[App] Offline mode active with cached local profile.');
-          const cachedVerif = localStorage.getItem('teaspill_verification') || 'unverified';
-          if (cachedVerif === 'verified' && typeof Utils !== 'undefined' && Utils.toast) {
+        // Fallback to offline mode if we have a cached local profile OR cached verification
+        const cachedVerif = localStorage.getItem('teaspill_verification');
+        const hasLocalUser = Storage.getUser().id;
+        
+        if (hasLocalUser || cachedVerif) {
+          console.warn('[App] Offline mode active. hasLocalUser:', !!hasLocalUser, 'cachedVerif:', cachedVerif);
+          const status = cachedVerif || 'unverified';
+          if (typeof Utils !== 'undefined' && Utils.toast) {
             Utils.toast('Offline mode. Using cached data.', 'warning');
           }
-          this._enterApp(cachedVerif);
+          this._enterApp(status);
         } else {
           this._showLoginRequiredScreen();
         }
       }
-    }, 1800);
+    }, 600);
   },
 
   /* ═══════════════════════════════════════════
@@ -533,12 +538,15 @@ export const App = {
       `;
 
       document.getElementById('retry-login-btn')?.addEventListener('click', () => {
-        window.location.reload();
+        // Re-run init instead of reloading — on Capacitor, reload may navigate
+        // back to index.html (the landing page) instead of app.html.
+        this.init();
       });
       document.getElementById('clear-and-retry-btn')?.addEventListener('click', () => {
         localStorage.clear();
         sessionStorage.clear();
-        window.location.reload();
+        // Same: re-init rather than reload.
+        this.init();
       });
     }
   },
