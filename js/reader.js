@@ -21,7 +21,35 @@ export const Reader = {
     }
     this.currentSpillId = spillId;
     const spills = Storage.getSpills();
-    const spill = spills.find(s => s.id === spillId);
+    let spill = spills.find(s => s.id === spillId);
+    
+    if (!spill && window.API && API.isLive) {
+      const { data, error } = await API.client.from('spills').select('*').eq('spill_id', spillId).maybeSingle();
+      if (data && !error) {
+        // Map Supabase columns to local camelCase structure
+        spill = {
+          id: data.spill_id,
+          userId: data.user_id,
+          title: data.title,
+          body: data.body,
+          category: data.category,
+          collegeId: data.college_id,
+          collegeName: data.college_name,
+          department: data.department,
+          section: data.section,
+          alias: data.alias,
+          aliasEmoji: data.alias_emoji,
+          mediaUrls: data.media_urls || [],
+          selfDestruct: data.self_destruct,
+          reactions: data.reactions || {},
+          timeAgo: Utils.timeAgo(data.created_at)
+        };
+        // Add it to local storage to satisfy other local lookups like Feed.react and shareCard
+        spills.push(spill);
+        Storage.saveSpills(spills);
+      }
+    }
+
     if (!spill) {
       App.navigate('feed');
       return;
@@ -487,12 +515,17 @@ export const Reader = {
     const user = Storage.getUser();
     input.value = '';
 
+    let success = false;
     if (window.API && API.isLive) {
       input.disabled = true;
-      const success = await API.postComment(this.currentSpillId, body, user.alias, user.aliasEmoji);
+      success = await API.postComment(this.currentSpillId, body, user.alias, user.aliasEmoji);
       input.disabled = false;
-      if (!success) { Utils.toast('Failed to post comment', 'error'); return; }
-    } else {
+      if (!success) {
+        console.warn('[Reader] API.postComment failed, falling back to local storage.');
+      }
+    }
+
+    if (!success) {
       // Local Fallback
       const spills = Storage.getSpills();
       const spill = spills.find(s => s.id === this.currentSpillId);

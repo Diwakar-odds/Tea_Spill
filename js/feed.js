@@ -402,7 +402,32 @@ export const Feed = {
 
     const user = Storage.getUser();
     const spills = Storage.getSpills();
-    const spill = spills.find(s => s.id === spillId);
+    let spill = spills.find(s => s.id === spillId);
+
+    if (!spill && window.API && API.isLive) {
+      const { data, error } = await API.client.from('spills').select('*').eq('spill_id', spillId).maybeSingle();
+      if (data && !error) {
+        spill = {
+          id: data.spill_id,
+          userId: data.user_id,
+          title: data.title,
+          body: data.body,
+          category: data.category,
+          collegeId: data.college_id,
+          collegeName: data.college_name,
+          department: data.department,
+          section: data.section,
+          alias: data.alias,
+          aliasEmoji: data.alias_emoji,
+          mediaUrls: data.media_urls || [],
+          selfDestruct: data.self_destruct,
+          reactions: data.reactions || {}
+        };
+        spills.push(spill);
+        Storage.saveSpills(spills);
+      }
+    }
+
     if (!spill) return;
     if (!spill.reactions) spill.reactions = {};
 
@@ -425,16 +450,17 @@ export const Feed = {
     if (window.API && API.isLive) {
       const reactionResult = await API.reactToSpill(spillId, nextReactionId, currentReactionId);
       if (!reactionResult.ok) {
-        Utils.toast('Failed to record reaction. Please try again.', 'error');
-        return;
+        console.warn('[Feed] API.reactToSpill failed, falling back to local storage.');
+      } else {
+        cloudReactions = reactionResult.reactions;
       }
-      cloudReactions = reactionResult.reactions;
     }
 
     this._setMyReactionId(user, spillId, nextReactionId);
 
-    if (cloudReactions) spill.reactions = cloudReactions;
-    else {
+    if (cloudReactions) {
+      spill.reactions = cloudReactions;
+    } else {
       if (currentReactionId) {
         spill.reactions[currentReactionId] = Math.max((spill.reactions[currentReactionId] || 0) - 1, 0);
       }
@@ -542,11 +568,16 @@ export const Feed = {
 
     // Use our custom share modal in the Reader view
     App.navigate('reader', spillId);
-    setTimeout(() => {
-      if (typeof Reader !== 'undefined' && Reader.shareCard) {
+    
+    // Poll until Reader has finished rendering
+    const tryOpenShare = () => {
+      if (document.getElementById('share-card-preview') && typeof Reader !== 'undefined' && Reader.currentSpillId === spillId) {
         Reader.shareCard();
+      } else {
+        setTimeout(tryOpenShare, 50);
       }
-    }, 120);
+    };
+    tryOpenShare();
   },
 
   toggleSaveSpill(event, spillId) {
