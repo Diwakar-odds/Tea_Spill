@@ -1,10 +1,10 @@
-/* ═══════════════════════════════════════════════════
-   TEA SPILL ☕ — Design System & Base Styles
-   ═══════════════════════════════════════════════════ */
+﻿/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+   TEA SPILL â˜• â€” Design System & Base Styles
+   â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */
 
-/* ─── CSS Variables ─── */
+/* â”€â”€â”€ CSS Variables â”€â”€â”€ */
 :root {
-  /* Colors — Dark Theme */
+  /* Colors â€” Dark Theme */
   --bg-primary: #0a0a0f;
   --bg-secondary: #12121a;
   --bg-card: #16161f;
@@ -95,7 +95,7 @@
   --transition-slow: 0.4s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* ─── Light Theme Overrides ─── */
+/* â”€â”€â”€ Light Theme Overrides â”€â”€â”€ */
 :root.light-theme {
   --bg-primary: #f8fafc;
   --bg-secondary: #ffffff;
@@ -124,7 +124,7 @@
   --rose-glow: rgba(244, 63, 94, 0.2);
 }
 
-/* ─── Reset ─── */
+/* â”€â”€â”€ Reset â”€â”€â”€ */
 *, *::before, *::after {
   margin: 0;
   padding: 0;
@@ -154,13 +154,13 @@ input, select, textarea { font-family: inherit; font-size: inherit; color: inher
 img { max-width: 100%; display: block; }
 ul, ol { list-style: none; }
 
-/* ─── Scrollbar ─── */
+/* â”€â”€â”€ Scrollbar â”€â”€â”€ */
 ::-webkit-scrollbar { width: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--text-muted); border-radius: var(--radius-full); }
 ::-webkit-scrollbar-thumb:hover { background: var(--text-tertiary); }
 
-/* ─── Splash Screen ─── */
+/* â”€â”€â”€ Splash Screen â”€â”€â”€ */
 .splash {
   position: fixed;
   inset: 0;
@@ -223,7 +223,7 @@ ul, ol { list-style: none; }
   100% { width: 100%; }
 }
 
-/* ─── Onboarding Screen ─── */
+/* â”€â”€â”€ Onboarding Screen â”€â”€â”€ */
 .onboarding {
   position: fixed;
   inset: 0;
@@ -316,7 +316,7 @@ ul, ol { list-style: none; }
   }
 }
 
-/* ─── Sidebar ─── */
+/* â”€â”€â”€ Sidebar â”€â”€â”€ */
 .sidebar {
   position: fixed;
   top: 0;
@@ -433,14 +433,14 @@ ul, ol { list-style: none; }
   color: var(--amber);
 }
 
-/* ─── Main Content ─── */
+/* â”€â”€â”€ Main Content â”€â”€â”€ */
 .main-content {
   margin-left: var(--sidebar-width);
   min-height: 100vh;
   position: relative;
 }
 
-/* ─── Top Bar (mobile) ─── */
+/* â”€â”€â”€ Top Bar (mobile) â”€â”€â”€ */
 .topbar {
   position: fixed;
   top: 0;
@@ -466,7 +466,7 @@ ul, ol { list-style: none; }
   padding: var(--space-sm);
 }
 
-/* ─── Pages ─── */
+/* â”€â”€â”€ Pages â”€â”€â”€ */
 .page {
   display: none;
   padding: var(--space-2xl) var(--space-xl);
@@ -480,7 +480,7 @@ ul, ol { list-style: none; }
   to { opacity: 1; transform: translateY(0); }
 }
 
-/* ─── Bottom Nav (mobile) ─── */
+/* â”€â”€â”€ Bottom Nav (mobile) â”€â”€â”€ */
 .bottom-nav {
   position: fixed;
   bottom: 0;
@@ -525,7 +525,7 @@ ul, ol { list-style: none; }
 }
 .bnav-spill:hover { transform: translateY(-14px) scale(1.05); }
 
-/* ─── Modal ─── */
+/* â”€â”€â”€ Modal â”€â”€â”€ */
 .modal-overlay {
   position: fixed;
   inset: 0;
@@ -584,7 +584,7 @@ ul, ol { list-style: none; }
   to { opacity: 1; transform: scale(1) translateY(0); }
 }
 
-/* ─── Toast ─── */
+/* â”€â”€â”€ Toast â”€â”€â”€ */
 .toast-container {
   position: fixed;
   top: calc(env(safe-area-inset-top, 0px) + var(--space-lg));
@@ -627,7 +627,7 @@ ul, ol { list-style: none; }
   to { opacity: 1; transform: translateY(0); }
 }
 
-/* ─── Responsive ─── */
+/* â”€â”€â”€ Responsive â”€â”€â”€ */
 @media (max-width: 768px) {
   .sidebar {
     transform: translateX(-100%);
@@ -658,7 +658,7 @@ ul, ol { list-style: none; }
   }
 }
 
-/* ─── Skeleton Loading ─── */
+/* â”€â”€â”€ Skeleton Loading â”€â”€â”€ */
 @keyframes shimmer {
   0% { background-position: -1000px 0; }
   100% { background-position: 1000px 0; }
@@ -671,7 +671,7 @@ ul, ol { list-style: none; }
   border-radius: var(--radius-sm);
 }
 
-/* ─── Pull to Refresh ─── */
+/* â”€â”€â”€ Pull to Refresh â”€â”€â”€ */
 .ptr-container {
   position: absolute;
   top: 0;
@@ -731,6 +731,7 @@ ul, ol { list-style: none; }
   background: rgba(255, 255, 255, 0.05);
 }
 
+
 .search-tabs {
   display: flex;
   border-bottom: 1px solid var(--border-color);
@@ -751,4 +752,106 @@ ul, ol { list-style: none; }
 .search-tab.active {
   color: var(--text-primary);
   border-bottom: 2px solid var(--primary-color);
+}
+
+/* ═══════════════════════════════════════════
+   BOTTOM SHEET (Instagram-style)
+   ═══════════════════════════════════════════ */
+.bottom-sheet-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0);
+  z-index: 2500;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  transition: background 0.3s ease;
+}
+.bottom-sheet-overlay.visible {
+  background: rgba(0, 0, 0, 0.5);
+}
+.bottom-sheet-overlay.hidden {
+  display: none;
+}
+.bottom-sheet {
+  width: 100%;
+  max-width: 480px;
+  background: var(--bg-card);
+  border-radius: 20px 20px 0 0;
+  padding: var(--space-md) var(--space-lg) var(--space-2xl);
+  transform: translateY(100%);
+  transition: transform 0.3s cubic-bezier(0.32, 0.72, 0, 1);
+  border-top: 1px solid var(--border-subtle);
+}
+.bottom-sheet-overlay.visible .bottom-sheet {
+  transform: translateY(0);
+}
+.bottom-sheet-handle {
+  width: 40px;
+  height: 4px;
+  background: var(--border-default);
+  border-radius: 2px;
+  margin: 0 auto var(--space-lg);
+}
+.bottom-sheet-items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+.bottom-sheet-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  padding: var(--space-md) var(--space-lg);
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: var(--font-size-base);
+  font-weight: 600;
+  cursor: pointer;
+  border-radius: 12px;
+  transition: background 0.15s ease;
+  text-align: left;
+  width: 100%;
+}
+.bottom-sheet-item:hover,
+.bottom-sheet-item:active {
+  background: var(--bg-hover);
+}
+.bottom-sheet-icon {
+  font-size: 1.3rem;
+  width: 28px;
+  text-align: center;
+}
+.bottom-sheet-cancel {
+  color: var(--text-tertiary);
+  margin-top: var(--space-sm);
+  border-top: 1px solid var(--border-subtle);
+  padding-top: var(--space-lg);
+  justify-content: center;
+}
+
+/* Profile Action Buttons */
+.profile-action-btn {
+  border-radius: 20px !important;
+  padding: 8px 20px !important;
+  font-weight: 700 !important;
+  font-size: 0.85rem !important;
+  min-width: 100px;
+  transition: all 0.2s ease !important;
+}
+.profile-action-btn:active {
+  transform: scale(0.95);
+}
+
+/* Friend Card Hover */
+.friend-card:hover {
+  transform: translateX(4px);
+}
+.friend-request-card {
+  animation: fadeSlideIn 0.3s ease;
+}
+@keyframes fadeSlideIn {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
 }

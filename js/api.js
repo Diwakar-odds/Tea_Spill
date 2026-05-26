@@ -573,15 +573,33 @@ export const API = {
     const authId = await this.getCurrentUserId();
     if (!authId || authId === otherUserId) return false;
 
-    const { error } = await this.client
-      .from('friendships')
-      .insert([{ requester_id: authId, addressee_id: otherUserId, status: 'pending' }]);
+    try {
+      // First, check if a row already exists (e.g. after unfriend/decline)
+      const { data: existing } = await this.client
+        .from('friendships')
+        .select('id, status')
+        .or(`and(requester_id.eq.${authId},addressee_id.eq.${otherUserId}),and(requester_id.eq.${otherUserId},addressee_id.eq.${authId})`)
+        .maybeSingle();
 
-    if (error) {
-      console.error('[API] Failed to send friend request:', error);
+      if (existing) {
+        // Row exists — just update it back to pending
+        const { error } = await this.client
+          .from('friendships')
+          .update({ status: 'pending', requester_id: authId, addressee_id: otherUserId })
+          .eq('id', existing.id);
+        if (error) throw error;
+      } else {
+        // No row — insert fresh
+        const { error } = await this.client
+          .from('friendships')
+          .insert([{ requester_id: authId, addressee_id: otherUserId, status: 'pending' }]);
+        if (error) throw error;
+      }
+      return true;
+    } catch (err) {
+      console.error('[API] Failed to send friend request:', err);
       return false;
     }
-    return true;
   },
 
   async updateFriendshipStatus(otherUserId, status) {
@@ -589,17 +607,35 @@ export const API = {
     const authId = await this.getCurrentUserId();
     if (!authId) return false;
 
-    // Supabase allows updates via RLS if you're the addressee or requester
-    const { error } = await this.client
-      .from('friendships')
-      .update({ status })
-      .or(`and(requester_id.eq.${authId},addressee_id.eq.${otherUserId}),and(requester_id.eq.${otherUserId},addressee_id.eq.${authId})`);
-
-    if (error) {
-      console.error('[API] Failed to update friendship status:', error);
+    try {
+      const { error } = await this.client
+        .from('friendships')
+        .update({ status })
+        .or(`and(requester_id.eq.${authId},addressee_id.eq.${otherUserId}),and(requester_id.eq.${otherUserId},addressee_id.eq.${authId})`);
+      if (error) throw error;
+      return true;
+    } catch (err) {
+      console.error('[API] Failed to update friendship status:', err);
       return false;
     }
-    return true;
+  },
+
+  async deleteFriendship(otherUserId) {
+    if (!this.isLive || !this.client) return false;
+    const authId = await this.getCurrentUserId();
+    if (!authId) return false;
+
+    try {
+      const { error } = await this.client
+        .from('friendships')
+        .delete()
+        .or(`and(requester_id.eq.${authId},addressee_id.eq.${otherUserId}),and(requester_id.eq.${otherUserId},addressee_id.eq.${authId})`);
+      if (error) throw error;
+      return true;
+    } catch (err) {
+      console.error('[API] Failed to delete friendship:', err);
+      return false;
+    }
   },
 
   async _requireAdmin() {

@@ -189,73 +189,87 @@ export const Storage = {
     const idx = users.findIndex(u => u.id === userObj.id);
     if (idx !== -1) {
       users[idx] = userObj;
-      this.set('users', users);
+    } else {
+      // User not in array yet — push them (important for friend profiles fetched from cloud)
+      users.push(userObj);
     }
+    this.set('users', users);
   },
 
-  sendFriendRequest(fromId, toId) {
+  async sendFriendRequest(fromId, toId) {
     if (window.API && API.isLive) {
-      API.sendFriendRequest(toId);
+      const ok = await API.sendFriendRequest(toId);
+      if (!ok) {
+        Utils.toast('Failed to send request. Try again.', 'error');
+        return;
+      }
+      Utils.toast('Friend request sent! 🤝', 'success');
     }
     const fromUser = this.getUserById(fromId);
     const toUser = this.getUserById(toId);
-    if (!fromUser || !toUser) return;
 
-    if (!fromUser.friendRequestsSent.includes(toId)) {
-      fromUser.friendRequestsSent.push(toId);
+    if (fromUser) {
+      if (!fromUser.friendRequestsSent) fromUser.friendRequestsSent = [];
+      if (!fromUser.friendRequestsSent.includes(toId)) {
+        fromUser.friendRequestsSent.push(toId);
+      }
+      this.saveUserById(fromUser);
     }
-    if (!toUser.friendRequestsReceived.includes(fromId)) {
-      toUser.friendRequestsReceived.push(fromId);
-      // Trigger local notification
-      if (!toUser.notifications) toUser.notifications = [];
-      toUser.notifications.push({
+    if (toUser) {
+      if (!toUser.friendRequestsReceived) toUser.friendRequestsReceived = [];
+      if (!toUser.friendRequestsReceived.includes(fromId)) {
+        toUser.friendRequestsReceived.push(fromId);
+        if (!toUser.notifications) toUser.notifications = [];
+        toUser.notifications.push({
+          id: Utils.uid(),
+          type: 'friend_request',
+          actorId: fromId,
+          actorName: fromUser ? fromUser.alias : 'Someone',
+          read: false,
+          timeAgo: 'Just now',
+          timestamp: Date.now()
+        });
+      }
+      this.saveUserById(toUser);
+    }
+  },
+
+  async acceptFriendRequest(fromId, toId) {
+    if (window.API && API.isLive) {
+      const ok = await API.updateFriendshipStatus(fromId, 'accepted');
+      if (!ok) {
+        Utils.toast('Failed to accept. Try again.', 'error');
+        return;
+      }
+    }
+    const fromUser = this.getUserById(fromId);
+    const toUser = this.getUserById(toId);
+
+    if (fromUser) {
+      fromUser.friendRequestsSent = (fromUser.friendRequestsSent || []).filter(id => id !== toId);
+      fromUser.friendRequestsReceived = (fromUser.friendRequestsReceived || []).filter(id => id !== toId);
+      if (!fromUser.friends) fromUser.friends = [];
+      if (!fromUser.friends.includes(toId)) fromUser.friends.push(toId);
+      if (!fromUser.notifications) fromUser.notifications = [];
+      fromUser.notifications.push({
         id: Utils.uid(),
-        type: 'friend_request',
-        actorId: fromId,
-        actorName: fromUser.alias,
+        type: 'friend_accept',
+        actorId: toId,
+        actorName: toUser ? toUser.alias : 'Someone',
         read: false,
         timeAgo: 'Just now',
         timestamp: Date.now()
       });
+      this.saveUserById(fromUser);
     }
-
-    this.saveUserById(fromUser);
-    this.saveUserById(toUser);
-  },
-
-  acceptFriendRequest(fromId, toId) {
-    if (window.API && API.isLive) {
-      // fromId is the requester, toId is the addressee (us)
-      API.updateFriendshipStatus(fromId, 'accepted');
+    if (toUser) {
+      toUser.friendRequestsSent = (toUser.friendRequestsSent || []).filter(id => id !== fromId);
+      toUser.friendRequestsReceived = (toUser.friendRequestsReceived || []).filter(id => id !== fromId);
+      if (!toUser.friends) toUser.friends = [];
+      if (!toUser.friends.includes(fromId)) toUser.friends.push(fromId);
+      this.saveUserById(toUser);
     }
-    const fromUser = this.getUserById(fromId);
-    const toUser = this.getUserById(toId);
-    if (!fromUser || !toUser) return;
-
-    // Remove from requests
-    fromUser.friendRequestsSent = fromUser.friendRequestsSent.filter(id => id !== toId);
-    fromUser.friendRequestsReceived = fromUser.friendRequestsReceived.filter(id => id !== toId);
-    toUser.friendRequestsSent = toUser.friendRequestsSent.filter(id => id !== fromId);
-    toUser.friendRequestsReceived = toUser.friendRequestsReceived.filter(id => id !== fromId);
-
-    // Add to friends
-    if (!fromUser.friends.includes(toId)) fromUser.friends.push(toId);
-    if (!toUser.friends.includes(fromId)) toUser.friends.push(fromId);
-
-    // Add notification that request was accepted
-    if (!fromUser.notifications) fromUser.notifications = [];
-    fromUser.notifications.push({
-      id: Utils.uid(),
-      type: 'friend_accept',
-      actorId: toId,
-      actorName: toUser.alias,
-      read: false,
-      timeAgo: 'Just now',
-      timestamp: Date.now()
-    });
-
-    this.saveUserById(fromUser);
-    this.saveUserById(toUser);
+    Utils.toast('Friend request accepted! 🎉', 'success');
   },
 
   declineFriendRequest(fromId, toId) {
@@ -274,23 +288,26 @@ export const Storage = {
     }
   },
 
-  removeFriend(userId, friendId) {
+  async removeFriend(userId, friendId) {
     if (window.API && API.isLive) {
-      // Deleting a friend is technically a status update or delete record, we map to "declined" or just delete it
-      // but in our DB it's probably best to just delete or set declined. Let's say declined for now.
-      API.updateFriendshipStatus(friendId, 'declined');
+      const ok = await API.deleteFriendship(friendId);
+      if (!ok) {
+        Utils.toast('Failed to unfriend. Try again.', 'error');
+        return;
+      }
     }
     const user = this.getUserById(userId);
     const friend = this.getUserById(friendId);
 
     if (user) {
-      user.friends = user.friends.filter(id => id !== friendId);
+      user.friends = (user.friends || []).filter(id => id !== friendId);
       this.saveUserById(user);
     }
     if (friend) {
-      friend.friends = friend.friends.filter(id => id !== userId);
+      friend.friends = (friend.friends || []).filter(id => id !== userId);
       this.saveUserById(friend);
     }
+    Utils.toast('Unfriended.', 'info');
   },
 
   blockUser(userIdToBlock) {

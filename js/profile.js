@@ -102,20 +102,58 @@ export const Profile = {
           try {
             const fp = await API.getUserProfileById(fId);
             if (fp) {
-              Storage.saveUser({
+              Storage.saveUserById({
                 id: fp.auth_id || fp.id,
                 alias: fp.username || fp.real_name || 'Unknown',
                 aliasEmoji: fp.preferences?.emoji || '👻',
                 collegeName: fp.college_name,
                 department: fp.department,
                 section: fp.section,
-                teaPoints: fp.tea_points
-              }, true);
+                teaPoints: fp.tea_points,
+                friends: [],
+                friendRequestsSent: [],
+                friendRequestsReceived: []
+              });
             }
           } catch(e) {
             console.warn('[Profile] Failed to fetch missing friend:', fId);
           }
         }
+      }
+    }
+
+    // Also fetch pending requests for the Pending section
+    let pendingRequests = [];
+    if (isMe && window.API && API.isLive) {
+      try {
+        const friendships = await API.getFriendships();
+        const authId = await API.getCurrentUserId();
+        if (friendships && authId) {
+          const pendingReceived = friendships.filter(f => f.status === 'pending' && f.addressee_id === authId);
+          for (const pr of pendingReceived) {
+            let requesterProfile = Storage.getUserById(pr.requester_id);
+            if (!requesterProfile) {
+              const rp = await API.getUserProfileById(pr.requester_id);
+              if (rp) {
+                requesterProfile = {
+                  id: rp.auth_id || rp.id,
+                  alias: rp.username || rp.real_name || 'Unknown',
+                  aliasEmoji: rp.preferences?.emoji || '👻',
+                  collegeName: rp.college_name,
+                  friends: [],
+                  friendRequestsSent: [],
+                  friendRequestsReceived: []
+                };
+                Storage.saveUserById(requesterProfile);
+              }
+            }
+            if (requesterProfile) {
+              pendingRequests.push(requesterProfile);
+            }
+          }
+        }
+      } catch(e) {
+        console.warn('[Profile] Failed to fetch pending requests:', e);
       }
     }
 
@@ -162,28 +200,37 @@ export const Profile = {
     const isLiveMode = window.API && API.isLive;
     let friendButtonHtml = '';
 
-    if (isLiveMode && friendshipStatus !== null) {
-      if (friendshipStatus === 'friends') {
-         friendButtonHtml = `<button class="btn btn-secondary" style="border-radius: 20px;" onclick="Storage.removeFriend('${currentUser.id}', '${userId}'); Profile.render('${userId}')">👥 Friends</button>
-                    <button class="btn btn-primary btn-glow" style="border-radius: 20px;" onclick="App.navigate('chat-thread', '${userId}')">💬 Message</button>`;
-      } else if (friendshipStatus === 'pending_sent') {
-         friendButtonHtml = `<button class="btn btn-secondary" style="border-radius: 20px;">⏳ Request Sent</button>`;
-      } else if (friendshipStatus === 'pending_received') {
-         friendButtonHtml = `<button class="btn btn-primary btn-glow" style="border-radius: 20px;" onclick="Storage.acceptFriendRequest('${userId}', '${currentUser.id}'); Profile.render('${userId}')">Accept Request</button>`;
+    if (!isMe) {
+      if (friendshipStatus === 'friends' || (currentUser.friends && currentUser.friends.includes(userId))) {
+        friendButtonHtml = `
+          <button class="btn btn-secondary profile-action-btn" onclick="Profile.showFriendSheet('${userId}')">
+            <span>✓ Friends</span>
+          </button>
+          <button class="btn btn-primary btn-glow profile-action-btn" onclick="App.navigate('chat-thread', '${userId}')">
+            <span>💬 Message</span>
+          </button>`;
+      } else if (friendshipStatus === 'pending_sent' || (currentUser.friendRequestsSent && currentUser.friendRequestsSent.includes(userId))) {
+        friendButtonHtml = `
+          <button class="btn btn-secondary profile-action-btn" onclick="Profile.cancelRequest('${currentUser.id}', '${userId}')">
+            <span>⏳ Requested</span>
+          </button>`;
+      } else if (friendshipStatus === 'pending_received' || (currentUser.friendRequestsReceived && currentUser.friendRequestsReceived.includes(userId))) {
+        friendButtonHtml = `
+          <button class="btn btn-primary btn-glow profile-action-btn" onclick="Storage.acceptFriendRequest('${userId}', '${currentUser.id}').then(()=>Profile.render('${userId}'))">
+            <span>✅ Accept</span>
+          </button>
+          <button class="btn btn-secondary profile-action-btn" onclick="Storage.declineFriendRequest('${userId}', '${currentUser.id}'); setTimeout(()=>Profile.render('${userId}'), 500)">
+            <span>✕ Decline</span>
+          </button>`;
+      } else {
+        friendButtonHtml = `
+          <button class="btn btn-primary btn-glow profile-action-btn" onclick="Storage.sendFriendRequest('${currentUser.id}', '${userId}').then(()=>Profile.render('${userId}'))">
+            <span>➕ Add Friend</span>
+          </button>
+          <button class="btn btn-secondary profile-action-btn" onclick="App.navigate('chat-thread', '${userId}')">
+            <span>💬 Message</span>
+          </button>`;
       }
-    } else {
-      if (currentUser.friends && currentUser.friends.includes(userId)) {
-         friendButtonHtml = `<button class="btn btn-secondary" style="border-radius: 20px;" onclick="Storage.removeFriend('${currentUser.id}', '${userId}'); Profile.render('${userId}')">👥 Friends</button>
-                    <button class="btn btn-primary btn-glow" style="border-radius: 20px;" onclick="App.navigate('chat-thread', '${userId}')">💬 Message</button>`;
-      } else if (currentUser.friendRequestsSent && currentUser.friendRequestsSent.includes(userId)) {
-         friendButtonHtml = `<button class="btn btn-secondary" style="border-radius: 20px;">⏳ Request Sent</button>`;
-      } else if (currentUser.friendRequestsReceived && currentUser.friendRequestsReceived.includes(userId)) {
-         friendButtonHtml = `<button class="btn btn-primary btn-glow" style="border-radius: 20px;" onclick="Storage.acceptFriendRequest('${userId}', '${currentUser.id}'); Profile.render('${userId}')">Accept Request</button>`;
-      }
-    }
-
-    if (!friendButtonHtml) {
-       friendButtonHtml = `<button class="btn btn-primary btn-glow" style="border-radius: 20px;" onclick="Storage.sendFriendRequest('${currentUser.id}', '${userId}'); setTimeout(()=>Profile.render('${userId}'), 500)">➕ Add Friend</button>`;
     }
 
     page.innerHTML = `
@@ -214,11 +261,30 @@ export const Profile = {
         </div>
 
         ${!isMe ? `
-          <div style="margin-top:var(--space-lg); display:flex; justify-content:center; gap:var(--space-sm);">
+          <div style="margin-top:var(--space-lg); display:flex; justify-content:center; gap:var(--space-sm); flex-wrap:wrap;">
             ${friendButtonHtml}
-            <button class="btn btn-secondary" style="border-radius: 20px; color: var(--rose);" onclick="Profile.blockUser('${userId}')">🚫 Block</button>
           </div>
         ` : ''}
+      </div>
+
+      <!-- Friend Action Bottom Sheet (hidden) -->
+      <div id="friend-action-sheet" class="bottom-sheet-overlay hidden" onclick="Profile.closeFriendSheet(event)">
+        <div class="bottom-sheet" onclick="event.stopPropagation()">
+          <div class="bottom-sheet-handle"></div>
+          <div class="bottom-sheet-items">
+            <button class="bottom-sheet-item" onclick="Profile.closeFriendSheet(); Storage.removeFriend('${currentUser.id}', '${userId || ''}').then(()=>Profile.render('${userId || ''}'))">
+              <span class="bottom-sheet-icon">❌</span>
+              <span>Unfriend</span>
+            </button>
+            <button class="bottom-sheet-item" onclick="Profile.closeFriendSheet(); Profile.blockUser('${userId || ''}')">
+              <span class="bottom-sheet-icon">🚫</span>
+              <span>Block</span>
+            </button>
+            <button class="bottom-sheet-item bottom-sheet-cancel" onclick="Profile.closeFriendSheet()">
+              <span>Cancel</span>
+            </button>
+          </div>
+        </div>
       </div>
 
       <div class="profile-details-card">
@@ -293,25 +359,60 @@ export const Profile = {
         </div>
       </div>
 
-      <!-- Friends List -->
-      ${user.friends && user.friends.length > 0 ? `
+      <!-- Pending Friend Requests (only on own profile) -->
+      ${isMe && pendingRequests.length > 0 ? `
       <div style="margin-bottom:var(--space-3xl)">
-        <h2 class="section-title" style="font-size:var(--font-size-lg);margin-bottom:var(--space-lg)">👥 Friends (${user.friends.length})</h2>
+        <h2 class="section-title" style="font-size:var(--font-size-lg);margin-bottom:var(--space-lg)">📬 Friend Requests (${pendingRequests.length})</h2>
+        <div style="display:flex; flex-direction:column; gap:var(--space-sm)">
+          ${pendingRequests.map(pr => `
+            <div class="friend-request-card" style="display:flex; align-items:center; gap:var(--space-md); padding:var(--space-md); background:var(--bg-card); border-radius:16px; border:1px solid var(--border-subtle);">
+              <div class="avatar-small" style="font-size:1.5rem; cursor:pointer;" onclick="App.navigate('profile','${pr.id}')">${pr.aliasEmoji || '👻'}</div>
+              <div style="flex:1; min-width:0;">
+                <div style="font-weight:700; cursor:pointer;" onclick="App.navigate('profile','${pr.id}')">${Utils.escapeHtml(pr.alias)}</div>
+                <div style="font-size:var(--font-size-xs); color:var(--text-tertiary)">${Utils.escapeHtml(pr.collegeName || '')}</div>
+              </div>
+              <div style="display:flex; gap:var(--space-xs);">
+                <button class="btn btn-primary btn-sm" style="border-radius:20px; padding:6px 16px; font-size:0.8rem;" onclick="Storage.acceptFriendRequest('${pr.id}', '${currentUser.id}').then(()=>Profile.render())">Accept</button>
+                <button class="btn btn-ghost btn-sm" style="border-radius:20px; padding:6px 12px; font-size:0.8rem; color:var(--text-tertiary);" onclick="Storage.declineFriendRequest('${pr.id}', '${currentUser.id}'); setTimeout(()=>Profile.render(), 500)">✕</button>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+      ` : ''}
+
+      <!-- Friends List -->
+      <div style="margin-bottom:var(--space-3xl)">
+        <h2 class="section-title" style="font-size:var(--font-size-lg);margin-bottom:var(--space-lg)">👥 Friends (${user.friends ? user.friends.length : 0})</h2>
+        ${user.friends && user.friends.length > 0 ? `
         <div style="display:flex; flex-direction:column; gap:var(--space-sm)">
           ${user.friends.map(friendId => {
             const f = Storage.getUserById(friendId);
             return f ? `
-            <div class="trending-item" style="cursor:pointer; display:flex; align-items:center; gap:var(--space-md); padding:var(--space-sm); background:var(--bg-card); border-radius:12px; margin-bottom:var(--space-xs);" onclick="App.navigate('profile','${f.id}')">
-              <div class="avatar-small">${f.aliasEmoji || '👻'}</div>
-              <div class="trending-info">
-                <div class="trending-title" style="font-weight:600">${Utils.escapeHtml(f.alias)}</div>
-                <div class="trending-meta" style="font-size:var(--font-size-xs); color:var(--text-tertiary)">${Utils.escapeHtml(f.collegeName || 'Unknown College')}</div>
+            <div class="friend-card" style="display:flex; align-items:center; gap:var(--space-md); padding:var(--space-md); background:var(--bg-card); border-radius:16px; border:1px solid var(--border-subtle); transition: transform 0.15s ease;">
+              <div class="avatar-small" style="font-size:1.5rem; cursor:pointer;" onclick="App.navigate('profile','${f.id}')">${f.aliasEmoji || '👻'}</div>
+              <div style="flex:1; min-width:0; cursor:pointer;" onclick="App.navigate('profile','${f.id}')">
+                <div style="font-weight:700;">${Utils.escapeHtml(f.alias)}</div>
+                <div style="font-size:var(--font-size-xs); color:var(--text-tertiary)">${Utils.escapeHtml(f.collegeName || 'Unknown College')}</div>
               </div>
-            </div>` : '';
+              ${isMe ? `<button class="btn btn-ghost btn-sm" style="font-size:0.75rem; color:var(--text-tertiary); border-radius:20px;" onclick="event.stopPropagation(); Profile.showFriendSheet('${f.id}')">⋯</button>` : ''}
+            </div>` : `
+            <div class="friend-card" style="display:flex; align-items:center; gap:var(--space-md); padding:var(--space-md); background:var(--bg-card); border-radius:16px; border:1px solid var(--border-subtle); opacity:0.5;">
+              <div class="avatar-small" style="font-size:1.5rem;">👻</div>
+              <div style="flex:1; min-width:0;">
+                <div style="font-weight:600; color:var(--text-tertiary);">Loading...</div>
+              </div>
+            </div>`;
           }).join('')}
         </div>
+        ` : `
+        <div class="empty-state" style="padding: var(--space-xl);">
+          <div class="empty-state-icon">🤝</div>
+          <div class="empty-state-title">No friends yet</div>
+          <div class="empty-state-text">Search for people in the Explore tab to add friends!</div>
+        </div>
+        `}
       </div>
-      ` : ''}
 
       <!-- Weekly Leaderboard -->
       <div style="margin-bottom:var(--space-3xl)">
@@ -447,9 +548,45 @@ export const Profile = {
   },
 
   blockUser(userId) {
-    if (!confirm('Are you sure you want to block this user? You will not see their posts.')) return;
+    if (!confirm('Are you sure you want to block this user? You will not see their posts and they will be removed from your friends.')) return;
+    // Auto-unfriend before blocking
+    const currentUser = Storage.getUser();
+    if (currentUser.friends && currentUser.friends.includes(userId)) {
+      Storage.removeFriend(currentUser.id, userId);
+    }
     Storage.blockUser(userId);
     Utils.toast('User blocked.', 'success');
     App.navigate('feed');
+  },
+
+  showFriendSheet(userId) {
+    // Update the bottom sheet buttons to target this specific user
+    const sheet = document.getElementById('friend-action-sheet');
+    if (sheet) {
+      sheet.classList.remove('hidden');
+      // Small delay for CSS animation
+      requestAnimationFrame(() => sheet.classList.add('visible'));
+    }
+  },
+
+  closeFriendSheet(event) {
+    const sheet = document.getElementById('friend-action-sheet');
+    if (sheet) {
+      sheet.classList.remove('visible');
+      setTimeout(() => sheet.classList.add('hidden'), 300);
+    }
+  },
+
+  async cancelRequest(fromId, toId) {
+    if (window.API && API.isLive) {
+      await API.deleteFriendship(toId);
+    }
+    const user = Storage.getUserById(fromId);
+    if (user) {
+      user.friendRequestsSent = (user.friendRequestsSent || []).filter(id => id !== toId);
+      Storage.saveUserById(user);
+    }
+    Utils.toast('Request cancelled.', 'info');
+    Profile.render(toId);
   }
 };
