@@ -525,8 +525,8 @@ export const Reader = {
       }
     }
 
-    if (!success) {
-      // Local Fallback
+    // Always append locally to ensure instant UI update
+    if (true) {
       const spills = Storage.getSpills();
       const spill = spills.find(s => s.id === this.currentSpillId);
       if (!spill.comments) spill.comments = [];

@@ -52,6 +52,9 @@ export const Profile = {
       if (isMe && typeof API.getMyProfile === 'function') {
         try {
           dbProfile = await API.getMyProfile();
+          const friendships = await API.getFriendships();
+          const authId = await API.getCurrentUserId();
+          
           if (dbProfile) {
             const mergedUser = { ...user };
             if (dbProfile.username) mergedUser.alias = dbProfile.username;
@@ -60,6 +63,14 @@ export const Profile = {
             if (dbProfile.department) mergedUser.department = dbProfile.department;
             if (dbProfile.section) mergedUser.section = dbProfile.section;
             if (!mergedUser.joined && dbProfile.created_at) mergedUser.joined = dbProfile.created_at;
+            
+            // Hydrate friends list from accepted friendships
+            if (friendships && authId) {
+              mergedUser.friends = friendships
+                .filter(f => f.status === 'accepted')
+                .map(f => f.requester_id === authId ? f.addressee_id : f.requester_id);
+            }
+            
             user = mergedUser;
             Storage.saveUser(user, true);
           }
@@ -80,6 +91,30 @@ export const Profile = {
           }
         } catch (err) {
           console.warn('[Profile] Failed to load live friendships:', err);
+        }
+      }
+    }
+
+    // Pre-fetch missing friend profiles before rendering
+    if (user.friends && user.friends.length > 0 && window.API && API.isLive) {
+      for (const fId of user.friends) {
+        if (!Storage.getUserById(fId)) {
+          try {
+            const fp = await API.getUserProfileById(fId);
+            if (fp) {
+              Storage.saveUser({
+                id: fp.auth_id || fp.id,
+                alias: fp.username || fp.real_name || 'Unknown',
+                aliasEmoji: fp.preferences?.emoji || '👻',
+                collegeName: fp.college_name,
+                department: fp.department,
+                section: fp.section,
+                teaPoints: fp.tea_points
+              }, true);
+            }
+          } catch(e) {
+            console.warn('[Profile] Failed to fetch missing friend:', fId);
+          }
         }
       }
     }
