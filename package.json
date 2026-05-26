@@ -10,7 +10,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "config:runtime": "node scripts/generate-runtime-config.mjs",
-    "mobile:prepare": "npm run config:runtime && npx vite build --outDir dist-mobile --emptyOutDir",
+    "mobile:prepare": "node scripts/mobile-build.mjs",
     "mobile:icons:ensure": "node scripts/ensure-android-icons.mjs",
     "mobile:copy": "npm run mobile:prepare && npm run mobile:icons:ensure && node scripts/run-capacitor.mjs hosted copy android",
     "mobile:copy:local": "npm run mobile:prepare && npm run mobile:icons:ensure && node scripts/run-capacitor.mjs local copy android",

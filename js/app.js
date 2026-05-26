@@ -564,10 +564,17 @@ export const App = {
     const isLocalWebViewHost = host === 'localhost' || host === '127.0.0.1';
     if (!isLocalWebViewHost) return false;
 
+    // DISABLED on native Capacitor apps: redirecting the WebView to a remote URL
+    // pollutes the browser history stack and causes the hardware back button to
+    // navigate to the old URL instead of exiting the app. The local bundle
+    // shipped inside the APK is the source of truth.
     const cap = window.Capacitor || null;
     const platform = cap && typeof cap.getPlatform === 'function' ? cap.getPlatform() : 'web';
     const isNativeApp = platform === 'android' || platform === 'ios';
-    if (!isNativeApp) return false;
+    if (isNativeApp) {
+      console.info('[App Hybrid] Skipping remote takeover on native app to avoid back-button issues.');
+      return false;
+    }
 
     if (sessionStorage.getItem('ts_hybrid_remote_attempted') === '1') return false;
     sessionStorage.setItem('ts_hybrid_remote_attempted', '1');

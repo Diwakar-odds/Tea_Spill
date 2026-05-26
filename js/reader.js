@@ -56,7 +56,10 @@ export const Reader = {
     }
 
     let cloudComments = [];
-    if (window.API && API.isLive) {
+    if (this._useLocalCommentsOnce) {
+      // Use local comments for instant display after posting
+      cloudComments = spill.comments || [];
+    } else if (window.API && API.isLive) {
       cloudComments = await API.fetchComments(spillId);
     } else {
       cloudComments = spill.comments || [];
@@ -515,46 +518,46 @@ export const Reader = {
     const user = Storage.getUser();
     input.value = '';
 
-    let success = false;
+    // Post to cloud in background (don't block UI)
     if (window.API && API.isLive) {
       input.disabled = true;
-      success = await API.postComment(this.currentSpillId, body, user.alias, user.aliasEmoji);
-      input.disabled = false;
-      if (!success) {
-        console.warn('[Reader] API.postComment failed, falling back to local storage.');
-      }
-    }
-
-    // Always append locally to ensure instant UI update
-    if (true) {
-      const spills = Storage.getSpills();
-      const spill = spills.find(s => s.id === this.currentSpillId);
-      if (!spill.comments) spill.comments = [];
-      
-      const newComment = { id: Utils.uid(), alias: user.alias, emoji: user.aliasEmoji, body, time: 'Just now', replies: [], likes: 0, likedBy: [] };
-
-      if (this._replyToId) {
-        let parentFound = false;
-        const findAndReply = (comments) => {
-          for (const c of comments) {
-            if (c.id === this._replyToId) {
-              if (!c.replies) c.replies = [];
-              c.replies.push(newComment);
-              parentFound = true;
-              return true;
-            }
-            if (c.replies && findAndReply(c.replies)) return true;
+      API.postComment(this.currentSpillId, body, user.alias, user.aliasEmoji)
+        .then(success => {
+          if (!success) {
+            console.warn('[Reader] API.postComment failed.');
           }
-          return false;
-        };
-        findAndReply(spill.comments);
-        if (!parentFound) spill.comments.push(newComment);
-      } else {
-        spill.comments.push(newComment);
-      }
-      Storage.saveSpills(spills);
-      this._replyToId = null;
+        })
+        .finally(() => { input.disabled = false; });
     }
+
+    // Always append locally for instant UI update
+    const spills = Storage.getSpills();
+    const spill = spills.find(s => s.id === this.currentSpillId);
+    if (!spill.comments) spill.comments = [];
+    
+    const newComment = { id: Utils.uid(), alias: user.alias, alias_emoji: user.aliasEmoji, emoji: user.aliasEmoji, body, time: 'Just now', replies: [], likes: 0, likedBy: [] };
+
+    if (this._replyToId) {
+      let parentFound = false;
+      const findAndReply = (comments) => {
+        for (const c of comments) {
+          if (c.id === this._replyToId) {
+            if (!c.replies) c.replies = [];
+            c.replies.push(newComment);
+            parentFound = true;
+            return true;
+          }
+          if (c.replies && findAndReply(c.replies)) return true;
+        }
+        return false;
+      };
+      findAndReply(spill.comments);
+      if (!parentFound) spill.comments.push(newComment);
+    } else {
+      spill.comments.push(newComment);
+    }
+    Storage.saveSpills(spills);
+    this._replyToId = null;
 
     user.teaPoints += 2;
     Storage.saveUser(user);
@@ -565,7 +568,19 @@ export const Reader = {
     }
 
     Utils.toast('💬 Comment posted!', 'success');
+
+    // Use local comments for the immediate re-render (skip cloud fetch)
+    this._useLocalCommentsOnce = true;
     this.render(this.currentSpillId);
+
+    // Schedule a background refresh from cloud after 2s to sync
+    const spillId = this.currentSpillId;
+    setTimeout(() => {
+      if (this.currentSpillId === spillId) {
+        this._useLocalCommentsOnce = false;
+        this.render(spillId);
+      }
+    }, 2000);
   },
 
   toggleSave() {
