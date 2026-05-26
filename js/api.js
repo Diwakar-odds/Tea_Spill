@@ -549,6 +549,43 @@ export const API = {
       .eq('read', false);
   },
 
+  subscribeToChatChannel(chatId, onMessage, onTyping) {
+    if (!this.isLive || !this.client) return null;
+
+    const channel = this.client.channel(`chat_${chatId}`);
+
+    // Listen for new messages inserted into the database
+    channel.on(
+      'postgres_changes',
+      { event: 'INSERT', schema: 'public', table: 'messages', filter: `chat_id=eq.${chatId}` },
+      (payload) => {
+        if (onMessage) onMessage(payload.new);
+      }
+    );
+
+    // Listen for real-time typing broadcasts
+    channel.on(
+      'broadcast',
+      { event: 'typing' },
+      (payload) => {
+        if (onTyping) onTyping(payload.payload);
+      }
+    );
+
+    channel.subscribe();
+    return channel;
+  },
+
+  broadcastTyping(channel, userId) {
+    if (channel && channel.state === 'joined') {
+      channel.send({
+        type: 'broadcast',
+        event: 'typing',
+        payload: { userId }
+      });
+    }
+  },
+
   /* ─── FRIENDSHIPS ─── */
 
   async getFriendships() {
