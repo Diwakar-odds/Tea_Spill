@@ -352,6 +352,22 @@ export const API = {
     return normalized || `user_${Math.random().toString(36).slice(2, 11)}`;
   },
 
+  async getUserProfileById(userId) {
+    if (!this.isLive || !this.client || !userId) return null;
+    const cols = 'id, auth_id, username, real_name, college_name, department, section, dob, id_url, tea_points, verification_status, is_admin, created_at, preferences';
+    const { data, error } = await this.client
+      .from('users')
+      .select(cols)
+      .or(`auth_id.eq.${userId},id.eq.${userId}`)
+      .maybeSingle();
+
+    if (error) {
+      console.error('[API] getUserProfileById error:', error);
+      return null;
+    }
+    return data;
+  },
+
   async getOrCreateUserProfile(userId) {
     if (!this.isLive || !this.client) return null;
 

@@ -18,11 +18,14 @@ export const Profile = {
     let dbProfile = null;
     
     if (!user && window.API && API.isLive) {
-      dbProfile = await API.getOrCreateUserProfile(userId);
+      dbProfile = typeof API.getUserProfileById === 'function' 
+        ? await API.getUserProfileById(userId) 
+        : await API.getOrCreateUserProfile(userId);
+        
       if (dbProfile) {
         user = {
-          id: dbProfile.auth_id,
-          alias: dbProfile.username,
+          id: dbProfile.auth_id || dbProfile.id,
+          alias: dbProfile.username || dbProfile.real_name || 'Unknown',
           aliasEmoji: dbProfile.preferences?.emoji || '👻',
           collegeName: dbProfile.college_name,
           department: dbProfile.department,
@@ -254,6 +257,26 @@ export const Profile = {
           }
         </div>
       </div>
+
+      <!-- Friends List -->
+      ${user.friends && user.friends.length > 0 ? `
+      <div style="margin-bottom:var(--space-3xl)">
+        <h2 class="section-title" style="font-size:var(--font-size-lg);margin-bottom:var(--space-lg)">👥 Friends (${user.friends.length})</h2>
+        <div style="display:flex; flex-direction:column; gap:var(--space-sm)">
+          ${user.friends.map(friendId => {
+            const f = Storage.getUserById(friendId);
+            return f ? `
+            <div class="trending-item" style="cursor:pointer; display:flex; align-items:center; gap:var(--space-md); padding:var(--space-sm); background:var(--bg-card); border-radius:12px; margin-bottom:var(--space-xs);" onclick="App.navigate('profile','${f.id}')">
+              <div class="avatar-small">${f.aliasEmoji || '👻'}</div>
+              <div class="trending-info">
+                <div class="trending-title" style="font-weight:600">${Utils.escapeHtml(f.alias)}</div>
+                <div class="trending-meta" style="font-size:var(--font-size-xs); color:var(--text-tertiary)">${Utils.escapeHtml(f.collegeName || 'Unknown College')}</div>
+              </div>
+            </div>` : '';
+          }).join('')}
+        </div>
+      </div>
+      ` : ''}
 
       <!-- Weekly Leaderboard -->
       <div style="margin-bottom:var(--space-3xl)">
