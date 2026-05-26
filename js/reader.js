@@ -644,126 +644,14 @@ export const Reader = {
 
   /* ─── Share Card ─── */
 
-  shareCard() {
-    const spills = Storage.getSpills();
-    const spill = spills.find(s => s.id === this.currentSpillId);
-    if (!spill) return;
-
-    const category = Utils.getCategory(spill.category);
-    const college = Utils.getCollege(spill.collegeId);
-    const temp = Utils.teaTemperature(spill.reactions);
-
-    document.getElementById('share-card-preview').innerHTML = `
-      <div style="background:linear-gradient(135deg,#0a0a0f,#16161f);border:1px solid var(--border-default);border-radius:var(--radius-lg);padding:var(--space-xl);font-family:var(--font-family)">
-        <div style="display:flex;align-items:center;gap:var(--space-sm);margin-bottom:var(--space-md)">
-          <span style="font-size:1.2rem">☕</span>
-          <span style="font-weight:800;background:var(--gradient-primary);-webkit-background-clip:text;-webkit-text-fill-color:transparent">Tea Spill</span>
-          <span style="margin-left:auto;font-size:var(--font-size-xs);color:var(--text-muted)">${temp.label}</span>
-        </div>
-        ${category ? `<span style="display:inline-block;font-size:var(--font-size-xs);color:var(--amber);background:var(--amber-soft);padding:2px 10px;border-radius:var(--radius-full);margin-bottom:var(--space-sm)">${category.emoji} ${category.name}</span>` : ''}
-        <h4 style="font-size:var(--font-size-md);font-weight:700;margin-bottom:var(--space-sm);line-height:1.4">${Utils.escapeHtml(spill.title)}</h4>
-        <p style="font-size:var(--font-size-sm);color:var(--text-secondary);line-height:1.5;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden">${Utils.escapeHtml(spill.body)}</p>
-        <div style="display:flex;align-items:center;gap:var(--space-md);margin-top:var(--space-md);font-size:var(--font-size-xs);color:var(--text-muted)">
-          <span>${spill.aliasEmoji || '👤'} ${Utils.escapeHtml(spill.alias || 'Tea User')}</span>
-          <span>·</span>
-          <span>${college ? college.name : ''}</span>
-          <span style="margin-left:auto">${Utils.formatNumber(Utils.totalReactions(spill.reactions))} reactions</span>
-        </div>
-      </div>
-    `;
-
-    const friendsList = document.getElementById('share-friends-list');
-    if (friendsList) {
-      friendsList.innerHTML = '<div style="color:var(--text-muted); font-size:var(--font-size-sm); padding:var(--space-md);">Loading suggested users...</div>';
-      friendsList.style.display = 'flex';
-      
-      setTimeout(async () => {
-        let suggestedUsers = [];
-        if (window.API && API.isLive) {
-          suggestedUsers = await API.searchUsers('');
-          const currentId = await API.getCurrentUserId();
-          suggestedUsers = suggestedUsers.filter(u => u.id !== currentId).slice(0, 10);
-        } else {
-          const allUsers = Storage.getAllUsers();
-          suggestedUsers = allUsers.filter(u => u.id !== Storage.getUser().id).slice(0, 10);
-        }
-
-        if (suggestedUsers.length > 0) {
-          friendsList.innerHTML = suggestedUsers.map(friend => `
-            <div style="display:flex; flex-direction:column; align-items:center; gap:var(--space-xs); cursor:pointer" onclick="Reader.sendToFriend('${friend.id}', '${Utils.escapeHtml(friend.alias)}')">
-              <div class="avatar-small" style="width:48px; height:48px; font-size:1.5rem;">${friend.aliasEmoji || '👻'}</div>
-              <div style="font-size:var(--font-size-xs); font-weight:600; white-space:nowrap; max-width:60px; overflow:hidden; text-overflow:ellipsis;">${Utils.escapeHtml(friend.alias)}</div>
-              <button class="btn btn-primary btn-sm" style="padding:4px 8px; font-size:0.7rem; margin-top:2px;">Send</button>
-            </div>
-          `).join('');
-        } else {
-          friendsList.innerHTML = '<div style="color:var(--text-muted); font-size:var(--font-size-sm); padding:var(--space-md);">No users found to share with.</div>';
-        }
-      }, 0);
+  shareCardFromMenu(event) {
+    if (event) event.stopPropagation();
+    this.moreMenuOpen = false;
+    this._syncActionUi();
+    
+    if (typeof Feed !== 'undefined') {
+      Feed.shareSpill(event || window.event, this.currentSpillId);
     }
-
-    document.getElementById('share-modal').classList.remove('hidden');
-  },
-
-  async sendToFriend(friendId, friendAlias) {
-    const user = Storage.getUser();
-    const spills = Storage.getSpills();
-    const spill = spills.find(s => s.id === this.currentSpillId);
-    if (!spill) return;
-
-    const shareUrl = `${window.location.origin}${window.location.pathname}?spill=${spill.id}`;
-    const messageText = `☕ I thought you'd like this tea:\n\n"${spill.title}"\n${shareUrl}`;
-
-    if (window.API && API.isLive) {
-      Utils.toast(`📤 Sending to ${friendAlias}...`, 'info');
-      const chat = await API.getOrCreateChat(friendId);
-      if (chat && chat.id) {
-        const sent = await API.sendMessage(chat.id, messageText);
-        if (sent) {
-          Utils.toast(`✅ Sent to ${friendAlias}!`, 'success');
-        } else {
-          Utils.toast(`❌ Failed to send.`, 'error');
-        }
-      } else {
-        Utils.toast(`❌ Failed to create chat.`, 'error');
-      }
-    } else {
-      const friend = Storage.getUserById(friendId);
-      if (friend) {
-        if (!friend.notifications) friend.notifications = [];
-        friend.notifications.push({
-          id: Utils.uid(),
-          type: 'share',
-          spillId: spill.id,
-          spillTitle: spill.title,
-          actorId: user.id,
-          actorName: user.alias,
-          read: false,
-          timeAgo: 'Just now',
-          timestamp: Date.now()
-        });
-        Storage.saveUserById(friend);
-        Utils.toast(`✅ Sent to ${friendAlias}!`, 'success');
-      } else {
-        Utils.toast(`✅ Sent mock DM to ${friendAlias}!`, 'success');
-      }
-    }
-  },
-
-  copyShareText() {
-    const spills = Storage.getSpills();
-    const spill = spills.find(s => s.id === this.currentSpillId);
-    if (!spill) return;
-
-    const college = Utils.getCollege(spill.collegeId);
-    const shareUrl = `${window.location.origin}${window.location.pathname}?spill=${spill.id}`;
-    const text = `☕ Tea Spill\n\n"${spill.title}"\n\n${spill.body.slice(0, 200)}...\n\n— ${spill.alias || 'Tea User'} | ${college ? college.name : 'Unknown'}\n\n🔥 ${Utils.formatNumber(Utils.totalReactions(spill.reactions))} reactions on Tea Spill\n\nRead it here: ${shareUrl}`;
-
-    navigator.clipboard.writeText(text).then(() => {
-      Utils.toast('📋 Copied to clipboard!', 'success');
-    }).catch(() => {
-      Utils.toast('📋 Could not copy — try manually', 'error');
-    });
   },
 
   closeShare() {

@@ -262,6 +262,26 @@
     </a>
   </nav>
 
+  <!-- ═══════════ SHARE BOTTOM SHEET ═══════════ -->
+  <div id="share-bottom-sheet" class="bottom-sheet-overlay" style="display:none; z-index:90;">
+    <div class="bottom-sheet" style="padding-bottom:calc(env(safe-area-inset-bottom, 0px) + var(--space-xl));">
+      <div class="bottom-sheet-drag"></div>
+      <h3 style="margin-bottom:var(--space-md); text-align:center; font-size:1.1rem;">Send to...</h3>
+      
+      <!-- List of friends to send to -->
+      <div id="share-friends-list" style="max-height: 50vh; overflow-y:auto; display:flex; flex-direction:column; gap:var(--space-sm);">
+        <!-- Injected via JS -->
+      </div>
+      
+      <!-- Standard share options -->
+      <div style="display:flex; gap:var(--space-sm); margin-top:var(--space-lg); padding-top:var(--space-md); border-top:1px solid var(--border-subtle); justify-content:center;">
+        <button id="btn-share-system" class="btn btn-ghost" style="flex:1;"><span style="font-size:1.5rem; display:block; margin-bottom:4px;">🔗</span> Copy Link</button>
+      </div>
+
+      <button class="btn btn-ghost" style="width:100%; margin-top:var(--space-md);" onclick="document.getElementById('share-bottom-sheet').style.display='none'">Cancel</button>
+    </div>
+  </div>
+
   <!-- ═══════════ TOAST ═══════════ -->
   <div id="toast-container" class="toast-container"></div>
 

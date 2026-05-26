@@ -312,6 +312,7 @@
   height: 100vh;
   display: flex;
   flex-direction: column;
+  padding-top: calc(env(safe-area-inset-top, 0px) + 60px);
 }
 .chat-header {
   position: sticky;

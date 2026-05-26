@@ -237,13 +237,25 @@ window.Chat = {
     if (messages.length === 0) {
       html += `<div style="text-align:center; color:var(--text-muted); margin:auto 0;">This is the beginning of your chat history.</div>`;
     } else {
+      const authUserId = (window.API && API.isLive) && API.client.auth.session() ? API.client.auth.session().user.id : user.id;
+      
       messages.forEach(m => {
-        const isMe = m.senderId === user.id;
+        // Fallback checks just in case session isn't loaded synchronously
+        const currentUserId = window.API && API.isLive && API.client.auth.session() ? API.client.auth.session().user.id : user.id;
+        const isMe = m.senderId === currentUserId;
         const readStatus = isMe && m.read ? '<span style="font-size:10px; margin-left:4px;">✓✓</span>' : '';
+        
+        // Render GIF if the text contains a tenor/giphy link
+        let messageContent = Utils.parseText(Utils.escapeHtml(m.text));
+        const gifMatch = m.text.match(/https?:\/\/(media\.tenor\.com|media\d*\.giphy\.com|.+\.gif)[^\s]*/i);
+        if (gifMatch) {
+           messageContent = `<img src="${gifMatch[0]}" style="max-width:100%; max-height:200px; border-radius:8px; display:block;" />`;
+        }
+
         html += `
           <div class="chat-bubble-wrapper ${isMe ? 'me' : 'them'}" style="display:flex; justify-content:${isMe ? 'flex-end' : 'flex-start'};">
             <div class="chat-bubble" style="max-width:75%; padding:8px 12px; border-radius:12px; background:${isMe ? 'var(--gradient-primary)' : 'var(--bg-elevated)'}; color:${isMe ? '#fff' : 'var(--text-primary)'};">
-              ${Utils.parseText(Utils.escapeHtml(m.text))}
+              ${messageContent}
               <div style="text-align:right; font-size:10px; opacity:0.7; margin-top:4px;">
                 ${new Date(m.timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
                 ${readStatus}

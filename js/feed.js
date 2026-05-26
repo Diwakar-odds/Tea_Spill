@@ -566,18 +566,118 @@ export const Feed = {
       this._renderSpills();
     }
 
-    // Use our custom share modal in the Reader view
-    App.navigate('reader', spillId);
+    // Load the spill data
+    const spill = window.API && API.isLive ? await API.getSpill(spillId) : Storage.getSpills().find(s => s.id === spillId);
+    if (!spill) return;
+
+    // Show the bottom sheet
+    const sheet = document.getElementById('share-bottom-sheet');
+    const friendsList = document.getElementById('share-friends-list');
     
-    // Poll until Reader has finished rendering
-    const tryOpenShare = () => {
-      if (document.getElementById('share-card-preview') && typeof Reader !== 'undefined' && Reader.currentSpillId === spillId) {
-        Reader.shareCard();
-      } else {
-        setTimeout(tryOpenShare, 50);
-      }
-    };
-    tryOpenShare();
+    if (sheet && friendsList) {
+       friendsList.innerHTML = '<div style="text-align:center; padding:20px; color:var(--text-muted);">Loading friends...</div>';
+       sheet.style.display = 'block';
+
+       // Setup system share button
+       const systemBtn = document.getElementById('btn-share-system');
+       if (systemBtn) {
+          systemBtn.onclick = async () => {
+             const url = window.location.origin + '/?spill=' + spillId;
+             if (navigator.share) {
+                navigator.share({
+                   title: 'Tea Spill',
+                   text: `Check out this tea: ${spill.title}`,
+                   url: url
+                }).catch(err => console.log(err));
+             } else {
+                navigator.clipboard.writeText(url);
+                Utils.toast('Link copied to clipboard', 'success');
+             }
+             sheet.style.display = 'none';
+          };
+       }
+
+       // Load friends
+       let friends = [];
+       if (window.API && API.isLive) {
+          const authId = await API.getCurrentUserId();
+          const allFriendships = await API.getFriendships();
+          const accepted = allFriendships.filter(f => f.status === 'accepted');
+          for (const f of accepted) {
+             const friendId = f.requester_id === authId ? f.addressee_id : f.requester_id;
+             let friendUser = Storage.getUserById(friendId);
+             if (!friendUser) {
+                const uData = await API.getOrCreateUserProfile(friendId);
+                if (uData) friendUser = { id: friendId, alias: uData.username, aliasEmoji: '👤' };
+             }
+             if (friendUser) friends.push(friendUser);
+          }
+       } else {
+          const user = Storage.getUser();
+          friends = (user.friends || []).map(id => Storage.getUserById(id)).filter(Boolean);
+       }
+
+       if (friends.length === 0) {
+          friendsList.innerHTML = '<div style="text-align:center; padding:20px; color:var(--text-muted);">You have no friends to send this to yet.</div>';
+          return;
+       }
+
+       friendsList.innerHTML = friends.map(f => `
+          <div style="display:flex; align-items:center; justify-content:space-between; padding:var(--space-md); background:var(--bg-elevated); border-radius:12px;">
+             <div style="display:flex; align-items:center; gap:var(--space-md);">
+                <div class="avatar-small">${f.aliasEmoji || '👤'}</div>
+                <div style="font-weight:600;">${Utils.escapeHtml(f.alias || 'Tea User')}</div>
+             </div>
+             <button class="btn btn-primary btn-sm" onclick="Feed.sendSpillInDm('${f.id}', '${spillId}', this)">Send</button>
+          </div>
+       `).join('');
+    }
+  },
+
+  async sendSpillInDm(friendId, spillId, btnElement) {
+    if (btnElement) {
+       btnElement.innerText = 'Sent ✓';
+       btnElement.style.background = 'var(--emerald)';
+       btnElement.style.borderColor = 'var(--emerald)';
+       btnElement.disabled = true;
+    }
+
+    const shareLink = window.location.origin + '/?spill=' + spillId;
+    const shareText = `☕ I thought you'd like this tea: ${shareLink}`;
+
+    if (window.API && API.isLive) {
+       const chat = await API.getOrCreateChat(friendId);
+       if (chat) {
+          await API.sendMessage(chat.id, shareText);
+       }
+    } else {
+       const user = Storage.getUser();
+       let chat = Storage.getChatBetween(user.id, friendId);
+       if (!chat) {
+          chat = { id: Utils.uid(), participant1: user.id, participant2: friendId, messages: [], updatedAt: Date.now() };
+          const chats = Storage.get('chats') || [];
+          chats.push(chat);
+          Storage.set('chats', chats);
+       }
+       chat.messages.push({
+          id: Utils.uid(),
+          senderId: user.id,
+          text: shareText,
+          timestamp: Date.now(),
+          read: false
+       });
+       chat.updatedAt = Date.now();
+       const chats = Storage.get('chats') || [];
+       const idx = chats.findIndex(c => c.id === chat.id);
+       if (idx > -1) chats[idx] = chat;
+       Storage.set('chats', chats);
+    }
+
+    setTimeout(() => {
+       const sheet = document.getElementById('share-bottom-sheet');
+       if (sheet) sheet.style.display = 'none';
+       Utils.toast('Sent in DM! 📨', 'success');
+    }, 1000);
   },
 
   toggleSaveSpill(event, spillId) {

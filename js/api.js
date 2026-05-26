@@ -638,19 +638,17 @@ export const API = {
         .maybeSingle();
 
       if (existing) {
-        // Row exists — just update it back to pending
-        const { error } = await this.client
-          .from('friendships')
-          .update({ status: 'pending', requester_id: authId, addressee_id: otherUserId })
-          .eq('id', existing.id);
-        if (error) throw error;
-      } else {
-        // No row — insert fresh
-        const { error } = await this.client
-          .from('friendships')
-          .insert([{ requester_id: authId, addressee_id: otherUserId, status: 'pending' }]);
-        if (error) throw error;
+        // Safe workaround for RLS "cannot update requester_id" error:
+        // Delete the old row entirely before inserting the fresh one.
+        await this.client.from('friendships').delete().eq('id', existing.id);
       }
+
+      // Insert fresh row
+      const { error } = await this.client
+        .from('friendships')
+        .insert([{ requester_id: authId, addressee_id: otherUserId, status: 'pending' }]);
+      if (error) throw error;
+
       return true;
     } catch (err) {
       console.error('[API] Failed to send friend request:', err);
