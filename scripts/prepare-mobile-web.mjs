@@ -5,7 +5,6 @@ const rootDir = process.cwd();
 const outputDir = path.join(rootDir, 'dist-mobile');
 
 const itemsToCopy = [
-  'index.html',
   'app.html',
   'runtime-config.js',
   'css',
@@ -40,6 +39,13 @@ for (const item of itemsToCopy) {
   }
 
   copyRecursive(sourcePath, destinationPath);
+}
+
+// Rename app.html to index.html so Capacitor WebView loads it by default
+const appHtmlPath = path.join(outputDir, 'app.html');
+const indexHtmlPath = path.join(outputDir, 'index.html');
+if (fs.existsSync(appHtmlPath)) {
+  fs.renameSync(appHtmlPath, indexHtmlPath);
 }
 
 console.log('[mobile-prepare] dist-mobile generated successfully.');
