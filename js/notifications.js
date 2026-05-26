@@ -1,99 +1,155 @@
 'use strict';
 
 export const Notifications = {
-  render() {
+  async render() {
     const page = document.getElementById('page-notifications');
     const user = Storage.getUser();
     
-    let notifications = user.notifications || [];
-    // Sort newest first
-    notifications = notifications.slice().sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+    let dbNotifications = [];
+    let pendingRequests = [];
 
-    page.innerHTML = `
+    if (window.API && API.isLive) {
+       // Fetch live notifications
+       dbNotifications = await API.getNotifications();
+       
+       // Fetch pending friend requests for me
+       const friendships = await API.getFriendships();
+       pendingRequests = friendships.filter(f => f.status === 'pending' && f.addressee_id === user.id);
+    } else {
+       // Local fallback
+       dbNotifications = user.notifications || [];
+       pendingRequests = (user.friendRequestsReceived || []).map(id => ({ requester_id: id, id: 'local_' + id }));
+    }
+
+    // Sort newest first
+    const sortedNotifications = dbNotifications.slice().sort((a, b) => {
+       const tA = new Date(a.created_at || a.timestamp || 0).getTime();
+       const tB = new Date(b.created_at || b.timestamp || 0).getTime();
+       return tB - tA;
+    });
+
+    let html = `
       <div class="section-header" style="margin-bottom:var(--space-xl);">
         <div>
           <h1 class="section-title">🔔 Activity</h1>
           <p class="section-subtitle">Catch up on the latest tea</p>
         </div>
       </div>
+    `;
 
-      ${(user.friendRequestsReceived && user.friendRequestsReceived.length > 0) ? `
+    if (pendingRequests.length > 0) {
+      html += `
       <div style="margin-bottom: var(--space-xl)">
         <h3 class="section-title" style="font-size:var(--font-size-md);margin-bottom:var(--space-md)">🤝 Friend Requests</h3>
         <div style="display:flex; flex-direction:column; gap:var(--space-sm);">
-          ${user.friendRequestsReceived.map(reqId => {
-            const reqUser = Storage.getUserById(reqId);
-            if (!reqUser) return '';
-            return `
-              <div style="display:flex; align-items:center; justify-content:space-between; padding:var(--space-md); background:var(--bg-card); border-radius:12px; border-left: 3px solid var(--primary)">
-                <div style="display:flex; align-items:center; gap:var(--space-md); cursor:pointer" onclick="App.navigate('profile', '${reqUser.id}')">
-                  <div class="avatar-small">${reqUser.aliasEmoji || '👻'}</div>
-                  <div>
-                    <div style="font-weight:600">${Utils.escapeHtml(reqUser.alias)}</div>
-                    <div style="font-size:var(--font-size-xs); color:var(--text-tertiary)">Wants to be friends</div>
-                  </div>
-                </div>
-                <div style="display:flex; gap:var(--space-xs);">
-                  <button class="btn btn-primary btn-sm" onclick="Storage.acceptFriendRequest('${reqId}', '${user.id}'); Notifications.render()">Accept</button>
-                  <button class="btn btn-ghost" style="padding:0 var(--space-sm); color:var(--text-tertiary)" onclick="Storage.declineFriendRequest('${reqId}', '${user.id}'); Notifications.render()">✕</button>
-                </div>
+      `;
+      
+      for (const req of pendingRequests) {
+        let reqUser = Storage.getUserById(req.requester_id);
+        if (!reqUser && window.API && API.isLive) {
+           const uData = await API.getOrCreateUserProfile(req.requester_id);
+           if (uData) reqUser = { id: req.requester_id, alias: uData.username, aliasEmoji: '👤' };
+        }
+        
+        if (!reqUser) continue;
+        
+        html += `
+          <div style="display:flex; align-items:center; justify-content:space-between; padding:var(--space-md); background:var(--bg-card); border-radius:12px; border-left: 3px solid var(--primary)">
+            <div style="display:flex; align-items:center; gap:var(--space-md); cursor:pointer" onclick="App.navigate('profile', '${reqUser.id}')">
+              <div class="avatar-small">${reqUser.aliasEmoji || '👤'}</div>
+              <div>
+                <div style="font-weight:600">${Utils.escapeHtml(reqUser.alias || 'Tea User')}</div>
+                <div style="font-size:var(--font-size-xs); color:var(--text-tertiary)">Wants to be friends</div>
               </div>
-            `;
-          }).join('')}
+            </div>
+            <div style="display:flex; gap:var(--space-xs);">
+              <button class="btn btn-primary btn-sm" onclick="Storage.acceptFriendRequest('${reqUser.id}', '${user.id}'); setTimeout(() => Notifications.render(), 500)">Accept</button>
+              <button class="btn btn-ghost" style="padding:0 var(--space-sm); color:var(--text-tertiary)" onclick="Storage.declineFriendRequest('${reqUser.id}', '${user.id}'); setTimeout(() => Notifications.render(), 500)">✕</button>
+            </div>
+          </div>
+        `;
+      }
+      
+      html += `
         </div>
       </div>
-      ` : ''}
+      `;
+    }
 
+    html += `
       <div class="feed-list" id="notifications-list">
-        ${notifications.length > 0
-          ? notifications.map(n => this._notificationCard(n)).join('')
-          : `<div class="empty-state">
-               <div class="empty-state-icon">📭</div>
-               <div class="empty-state-title">No new activity</div>
-               <div class="empty-state-text">When someone reacts or comments on your spills, it'll show up here.</div>
-             </div>`
-        }
-      </div>
     `;
 
-    // Mark as read
-    let updated = false;
-    if (user.notifications) {
+    if (sortedNotifications.length > 0) {
+       for (const n of sortedNotifications) {
+          html += await this._notificationCard(n);
+       }
+    } else {
+       html += `
+         <div class="empty-state">
+           <div class="empty-state-icon">📭</div>
+           <div class="empty-state-title">No new activity</div>
+           <div class="empty-state-text">When someone reacts or comments on your spills, it'll show up here.</div>
+         </div>
+       `;
+    }
+
+    html += `</div>`;
+    page.innerHTML = html;
+
+    // Mark as read locally or remotely
+    if (window.API && API.isLive) {
+      const authId = API.getCurrentUserId();
+      if (authId) {
+        API.client.from('notifications').update({ read: true }).eq('user_id', authId).eq('read', false).then();
+      }
+    } else if (user.notifications) {
+      let updated = false;
       user.notifications.forEach(n => {
-        if (!n.read) {
-          n.read = true;
-          updated = true;
-        }
+        if (!n.read) { n.read = true; updated = true; }
       });
       if (updated) Storage.saveUser(user);
     }
   },
 
-  _notificationCard(n) {
+  async _notificationCard(n) {
     const isUnread = !n.read;
     let icon = '🔔';
-    let text = 'interacted with your spill';
-    let subtext = `"${Utils.escapeHtml((n.spillTitle || '').slice(0, 50))}..."`;
-    let onclick = `App.navigate('reader', '${n.spillId}')`;
+    let text = 'interacted with your content';
+    let subtext = n.body || `"${Utils.escapeHtml((n.spillTitle || '').slice(0, 50))}..."`;
+    let onclick = `App.navigate('feed')`;
 
-    if (n.type === 'like') { icon = '❤️'; text = 'reacted to your spill'; }
-    else if (n.type === 'comment') { icon = '💬'; text = 'commented on your spill'; }
+    if (n.type === 'like') { icon = '❤️'; text = 'reacted to your spill'; onclick = `App.navigate('reader', '${n.reference_id}')`; }
+    else if (n.type === 'comment') { icon = '💬'; text = 'commented on your spill'; onclick = `App.navigate('reader', '${n.reference_id}')`; }
     else if (n.type === 'friend_request') { icon = '🤝'; text = 'sent you a friend request'; subtext = 'Check your friend requests above'; onclick = `App.navigate('notifications')`; }
-    else if (n.type === 'friend_accept') { icon = '🎉'; text = 'accepted your friend request'; subtext = 'You are now friends!'; onclick = `App.navigate('profile', '${n.actorId}')`; }
+    else if (n.type === 'friend_accept') { icon = '🎉'; text = 'accepted your friend request'; subtext = 'You are now friends!'; onclick = `App.navigate('profile', '${n.actor_id}')`; }
+    else if (n.type === 'message') { icon = '💬'; text = 'sent you a message'; onclick = `App.navigate('chat-thread', '${n.actor_id}')`; }
     else if (n.type === 'share') { icon = '📤'; text = 'shared a spill with you'; }
+
+    let actorName = n.actorName || 'Someone';
+    if (n.actor_id && window.API && API.isLive) {
+       let actorUser = Storage.getUserById(n.actor_id);
+       if (!actorUser) {
+          const uData = await API.getOrCreateUserProfile(n.actor_id);
+          if (uData) actorUser = { alias: uData.username };
+       }
+       if (actorUser) actorName = actorUser.alias || 'Tea User';
+    }
+
+    const timeAgoStr = n.created_at ? Utils.formatDate(new Date(n.created_at)) : (n.timeAgo || 'Just now');
 
     return `
       <div class="notification-card" onclick="${onclick}" style="cursor:pointer; display:flex; gap:var(--space-md); padding:var(--space-md); background:var(--bg-card); border-bottom:1px solid var(--border-subtle); border-left:${isUnread ? '3px solid var(--primary)' : '3px solid transparent'};">
         <div style="font-size:1.5rem; display:flex; align-items:center;">${icon}</div>
         <div style="flex:1;">
           <div style="font-size:var(--font-size-sm); color:var(--text-primary);">
-            <strong>${Utils.escapeHtml(n.actorName || 'Someone')}</strong> ${text}.
+            <strong>${Utils.escapeHtml(actorName)}</strong> ${text}.
           </div>
           <div style="font-size:var(--font-size-xs); color:var(--text-muted); margin-top:2px;">
             ${subtext}
           </div>
           <div style="font-size:var(--font-size-xs); color:var(--text-tertiary); margin-top:4px;">
-            ${n.timeAgo || 'Just now'}
+            ${timeAgoStr}
           </div>
         </div>
       </div>
@@ -104,14 +160,14 @@ export const Notifications = {
     const user = Storage.getUser();
     if (!user.notifications) user.notifications = [];
     
-    // Don't duplicate exact same notification (like from same user on same spill)
-    const exists = user.notifications.find(n => n.type === type && n.spillId === spillId && n.actorName === actorName);
+    // Local mock logic only
+    const exists = user.notifications.find(n => n.type === type && n.reference_id === spillId && n.actorName === actorName);
     if (exists) return;
 
     user.notifications.push({
       id: Utils.uid(),
       type,
-      spillId,
+      reference_id: spillId,
       spillTitle,
       actorName,
       read: false,
@@ -119,7 +175,6 @@ export const Notifications = {
       timestamp: Date.now()
     });
     
-    // Keep max 50 — drop the oldest by timestamp
     if (user.notifications.length > 50) {
       user.notifications.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
       user.notifications.length = 50;

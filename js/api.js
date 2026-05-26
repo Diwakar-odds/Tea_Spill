@@ -238,12 +238,31 @@ export const API = {
 
   /* ─── Notifications ─── */
 
+  async getNotifications() {
+    if (!this.isLive || !this.client) return [];
+    const authId = await this.getCurrentUserId();
+    if (!authId) return [];
+
+    const { data, error } = await this.client
+      .from('notifications')
+      .select('id, type, reference_id, title, body, read, created_at, actor_id')
+      .eq('user_id', authId)
+      .order('created_at', { ascending: false })
+      .limit(50);
+
+    if (error) {
+      console.error('[API] Failed to fetch notifications:', error);
+      return [];
+    }
+    return data || [];
+  },
+
   async registerPushToken(token) {
     if (!this.isLive || !this.client) return;
     const userId = await this.getCurrentUserId();
     if (!userId) return;
     try {
-      // Upsert the push token (Requires a 'user_push_tokens' table in DB to actually save this)
+      // Upsert the push token
       await this.client.from('user_push_tokens').upsert({ user_id: userId, token: token }, { onConflict: 'user_id' });
       console.log('[API] Push token registered');
     } catch (e) {
