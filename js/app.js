@@ -131,7 +131,9 @@ export const App = {
         }
 
         // Connect to Realtime Notifications
+        console.log('[App] Reached Realtime Notifications setup block.');
         if (window.API && API.subscribeToLiveNotifications) {
+          console.log('[App] Calling API.subscribeToLiveNotifications');
           API.subscribeToLiveNotifications(session.user.id, (notification) => {
             if (typeof Utils !== 'undefined' && Utils.toast) {
               Utils.toast(`🔔 ${notification.title}: ${notification.body}`, 'success');

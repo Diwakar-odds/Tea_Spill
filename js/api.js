@@ -56,34 +56,47 @@ export const API = {
   },
 
   subscribeToLiveNotifications(userId, callback) {
-    if (!this.isLive || !this.client || !userId) return;
+    console.log('[API Realtime] Attempting to subscribe for user:', userId);
+    console.log('[API Realtime] isLive:', this.isLive, 'client exists:', !!this.client);
+    if (!this.isLive || !this.client || !userId) {
+      console.warn('[API Realtime] Aborting subscription. Missing requirements.');
+      return;
+    }
 
-    // Listen for INSERT events on the notifications table for this user
-    this.client
-      .channel('notifications:' + userId)
-      .on(
-        'postgres_changes',
-        {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'notifications',
-          filter: 'user_id=eq.' + userId
-        },
-        (payload) => {
-          console.log('[API Realtime] New notification:', payload.new);
-          if (typeof callback === 'function' && payload.new) {
-            callback({
-              title: payload.new.title || 'Tea Spill',
-              body: payload.new.body || 'You have a new notification',
-              type: payload.new.type,
-              reference_id: payload.new.reference_id
-            });
-          }
+    const channelName = 'notifications:' + userId;
+
+    // 1. Unsubscribe from any previous zombie channels first
+    this.client.removeChannel(this.client.channel(channelName));
+
+    // 2. Create fresh subscription
+    const channel = this.client.channel(channelName);
+    
+    channel.on(
+      'postgres_changes',
+      {
+        event: 'INSERT',
+        schema: 'public',
+        table: 'notifications',
+        filter: 'user_id=eq.' + userId
+      },
+      (payload) => {
+        console.log('✅ [API Realtime] New notification arrived:', payload.new);
+        if (typeof callback === 'function' && payload.new) {
+          callback({
+            title: payload.new.title || 'Tea Spill',
+            body: payload.new.body || 'You have a new notification',
+            type: payload.new.type,
+            reference_id: payload.new.reference_id
+          });
         }
-      )
-      .subscribe((status) => {
-        console.log('[API Realtime] Notifications channel status:', status);
-      });
+      }
+    ).subscribe((status, err) => {
+      if (status === 'SUBSCRIBED') {
+        console.log('✅ [API Realtime] Successfully connected and listening for notifications!');
+      } else {
+        console.warn('⚠️ [API Realtime] Channel status changed:', status, err || '');
+      }
+    });
   },
 
   async showLoginScreen() {

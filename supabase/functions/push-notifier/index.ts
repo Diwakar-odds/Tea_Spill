@@ -1,14 +1,14 @@
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-// Matches the actual `notifications` table columns exactly
+// 🔄 TEA SPILL — REBUILT PUSH NOTIFIER
 interface WebhookPayload {
   type: 'INSERT';
   table: string;
   record: {
     id: string;
-    user_id: string;
-    actor_id: string;
+    user_id: string; // The person receiving the notification
+    actor_id: string; // The person who triggered it
     type: string;
     reference_id?: string;
     title?: string;
@@ -30,10 +30,11 @@ serve(async (req) => {
     }
 
     const payload: WebhookPayload = await req.json();
-    console.log(`[push-notifier] Received: type=${payload.record.type}, user=${payload.record.user_id}`);
+    console.log(`[push-notifier] 🔔 New notification triggered for User: ${payload.record.user_id}`);
 
     const recipientUserId = payload.record.user_id;
     if (!recipientUserId) {
+      console.warn('[push-notifier] ❌ No user_id in record. Skipping.');
       return new Response('No user_id in record', { status: 400 });
     }
 
@@ -47,23 +48,22 @@ serve(async (req) => {
       .eq('user_id', recipientUserId);
 
     if (error) {
-      console.error(`[push-notifier] DB error fetching tokens:`, error);
+      console.error(`[push-notifier] ❌ DB error fetching tokens:`, error);
       return new Response(JSON.stringify({ error: 'DB error' }), { status: 500 });
     }
 
     if (!tokens || tokens.length === 0) {
-      console.log(`[push-notifier] No push tokens for user ${recipientUserId}`);
+      console.log(`[push-notifier] ⚠️ User ${recipientUserId} has no registered push tokens. Skipping push.`);
       return new Response(JSON.stringify({ message: 'No tokens' }), { status: 200 });
     }
 
-    // Use the actual DB columns: title, body (NOT spill_title, actor_name)
     const title = payload.record.title || 'Tea Spill ☕';
     const body = payload.record.body || 'You have a new notification';
 
     const fcmTokens = tokens.map(t => t.token);
 
     if (fcmTokens.length > 0 && firebaseServerKey) {
-      console.log(`[push-notifier] Sending to ${fcmTokens.length} device(s)...`);
+      console.log(`[push-notifier] 🚀 Sending FCM Push to ${fcmTokens.length} device(s)...`);
 
       const fcmPayload = {
         registration_ids: fcmTokens,
@@ -90,13 +90,13 @@ serve(async (req) => {
       });
 
       const responseData = await response.json();
-      console.log("[push-notifier] FCM response:", JSON.stringify(responseData));
+      console.log("[push-notifier] ✅ FCM API response:", JSON.stringify(responseData));
 
       return new Response(JSON.stringify({ success: true, fcm: responseData }), {
         headers: { "Content-Type": "application/json" },
       });
     } else if (!firebaseServerKey) {
-      console.warn("[push-notifier] FIREBASE_SERVER_KEY secret is not set!");
+      console.error("[push-notifier] ❌ FIREBASE_SERVER_KEY secret is missing! Cannot send push.");
       return new Response(JSON.stringify({ error: 'FIREBASE_SERVER_KEY not configured' }), { status: 500 });
     }
 
@@ -105,7 +105,7 @@ serve(async (req) => {
     });
 
   } catch (err) {
-    console.error("[push-notifier] Unhandled error:", err.message);
+    console.error("[push-notifier] 💥 Unhandled error:", err.message);
     return new Response(JSON.stringify({ error: err.message }), { status: 500 });
   }
 });
