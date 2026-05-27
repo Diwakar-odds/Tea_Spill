@@ -171,8 +171,11 @@ export const Admin = {
     }
 
     try {
-      const data = await API.getAdminUsers('pending');
-      const users = await this._attachSignedIdUrls(data);
+      // Fetch both 'pending' (submitted verification) and 'unverified' (just signed up)
+      const pendingData = await API.getAdminUsers('pending');
+      const unverifiedData = await API.getAdminUsers('unverified');
+      const combined = [...(pendingData || []), ...(unverifiedData || [])];
+      const users = await this._attachSignedIdUrls(combined);
 
       if (!users || users.length === 0) {
         container.innerHTML = `

@@ -1149,12 +1149,13 @@ export const API = {
       const authId = await this.getCurrentUserId();
       if (!authId) return false;
 
-      // Upsert the token (unique constraint handles duplicates)
+      // Upsert the token — DB has UNIQUE on user_id, so update token if user already registered
       const { error } = await this.client.from('user_push_tokens').upsert({
         user_id: authId,
         token: token,
-        platform: platform
-      }, { onConflict: 'token' });
+        platform: platform,
+        updated_at: new Date().toISOString()
+      }, { onConflict: 'user_id' });
 
       if (error) throw error;
       return true;

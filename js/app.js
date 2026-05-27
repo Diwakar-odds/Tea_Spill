@@ -189,9 +189,18 @@ export const App = {
         
         // Fallback to offline mode if we have a cached local profile OR cached verification
         const cachedVerif = localStorage.getItem('teaspill_verification');
+        const hasOnboarded = localStorage.getItem('ts_onboarded') === '1';
         const hasLocalUser = Storage.getUser().id;
         
         if (hasLocalUser || cachedVerif) {
+          // If the user has never completed onboarding, show it now instead of
+          // dropping them into the app with an incomplete profile.
+          if (!hasOnboarded && (!cachedVerif || cachedVerif === 'unverified')) {
+            console.warn('[App] User has not onboarded yet. Showing onboarding.');
+            this._showOnboarding();
+            return;
+          }
+
           console.warn('[App] Offline mode active. hasLocalUser:', !!hasLocalUser, 'cachedVerif:', cachedVerif);
           const status = cachedVerif || 'unverified';
           if (typeof Utils !== 'undefined' && Utils.toast) {
