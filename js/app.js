@@ -135,8 +135,9 @@ export const App = {
         if (window.API && API.subscribeToLiveNotifications) {
           console.log('[App] Calling API.subscribeToLiveNotifications');
           API.subscribeToLiveNotifications(session.user.id, (notification) => {
-            if (typeof Utils !== 'undefined' && Utils.toast) {
-              Utils.toast(`🔔 ${notification.title}: ${notification.body}`, 'success');
+            if (typeof Utils !== 'undefined') {
+              if (Utils.toast) Utils.toast(`🔔 ${notification.title}: ${notification.body}`, 'success');
+              if (Utils.playNotificationSound) Utils.playNotificationSound();
             }
 
             if (document.visibilityState === 'hidden' && 'Notification' in window && Notification.permission === 'granted') {

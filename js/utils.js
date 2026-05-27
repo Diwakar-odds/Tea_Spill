@@ -201,6 +201,38 @@ export const Utils = {
     this.toast(message, type);
   },
 
+  /** 
+   * Play a pleasant "ding" sound for notifications using the Web Audio API. 
+   * This avoids needing an external MP3 file that could fail to load.
+   */
+  playNotificationSound() {
+    try {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContext) return;
+      const ctx = new AudioContext();
+      
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      
+      // Pleasant "ding" settings
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(880, ctx.currentTime); // A5 note
+      osc.frequency.exponentialRampToValueAtTime(1760, ctx.currentTime + 0.1); // Slide to A6
+      
+      gain.gain.setValueAtTime(0, ctx.currentTime);
+      gain.gain.linearRampToValueAtTime(0.5, ctx.currentTime + 0.05);
+      gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.5);
+      
+      osc.start(ctx.currentTime);
+      osc.stop(ctx.currentTime + 0.5);
+    } catch (e) {
+      console.warn('[Utils] Could not play notification sound', e);
+    }
+  },
+
   /** Count spills for a given category. */
   categoryCount(spills, categoryId) {
     return spills.filter(s => s.category === categoryId).length;
