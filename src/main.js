@@ -45,10 +45,12 @@ window.INDIAN_STATES = INDIAN_STATES;
 window.REACTIONS = REACTIONS;
 
 import { initIndexAnimations } from './index-animations.js';
+import { initTopbarScroll } from '../js/topbar.js';
 
 document.addEventListener('DOMContentLoaded', () => {
     if (typeof Theme !== 'undefined' && Theme.init) {
         Theme.init();
     }
     initIndexAnimations();
+    initTopbarScroll();
 });

@@ -1,4 +1,4 @@
-﻿/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
    TEA SPILL â˜• â€” Design System & Base Styles
    â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */
 
@@ -440,12 +440,13 @@ ul, ol { list-style: none; }
   position: relative;
 }
 
-/* â”€â”€â”€ Top Bar (mobile) â”€â”€â”€ */
+/* ─── Top Bar (mobile) ─── */
 .topbar {
   position: fixed;
   top: 0;
   right: 0;
   left: var(--sidebar-width);
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   height: var(--topbar-height);
   background: rgba(10, 10, 15, 0.85);
   backdrop-filter: blur(20px);
@@ -456,6 +457,9 @@ ul, ol { list-style: none; }
   justify-content: space-between;
   padding: 0 var(--space-lg);
   z-index: 90;
+}
+.topbar.hide-on-scroll {
+  transform: translateY(-100%);
 }
 .topbar-menu {
   font-size: 1.4rem;

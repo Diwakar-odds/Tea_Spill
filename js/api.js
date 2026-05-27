@@ -1143,6 +1143,27 @@ export const API = {
     }
   },
 
+  async registerPushToken(token, platform = 'android') {
+    if (!this.isLive || !this.client) return false;
+    try {
+      const authId = await this.getCurrentUserId();
+      if (!authId) return false;
+
+      // Upsert the token (unique constraint handles duplicates)
+      const { error } = await this.client.from('user_push_tokens').upsert({
+        user_id: authId,
+        token: token,
+        platform: platform
+      }, { onConflict: 'token' });
+
+      if (error) throw error;
+      return true;
+    } catch (err) {
+      console.error('[API] registerPushToken error:', err);
+      return false;
+    }
+  },
+
   async submitReport(spillId, reason) {
     if (!this.isLive) return false;
 
