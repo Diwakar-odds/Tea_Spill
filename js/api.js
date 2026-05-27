@@ -55,6 +55,37 @@ export const API = {
     this.session = session || null;
   },
 
+  subscribeToLiveNotifications(userId, callback) {
+    if (!this.isLive || !this.client || !userId) return;
+
+    // Listen for INSERT events on the notifications table for this user
+    this.client
+      .channel('notifications:' + userId)
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'notifications',
+          filter: 'user_id=eq.' + userId
+        },
+        (payload) => {
+          console.log('[API Realtime] New notification:', payload.new);
+          if (typeof callback === 'function' && payload.new) {
+            callback({
+              title: payload.new.title || 'Tea Spill',
+              body: payload.new.body || 'You have a new notification',
+              type: payload.new.type,
+              reference_id: payload.new.reference_id
+            });
+          }
+        }
+      )
+      .subscribe((status) => {
+        console.log('[API Realtime] Notifications channel status:', status);
+      });
+  },
+
   async showLoginScreen() {
     if (!this.isLive) {
       console.error('[API] Cannot sign in without Supabase connection.');
