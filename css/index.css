@@ -45,7 +45,7 @@
   --temp-nuclear: #dc2626;
 
   /* Gradients */
-  --gradient-primary: linear-gradient(135deg, var(--amber) 0%, var(--purple) 100%);
+  --gradient-primary: linear-gradient(135deg, #f59e0b 0%, #ec4899 50%, #8b5cf6 100%);
   --gradient-hero: linear-gradient(180deg, rgba(245, 158, 11, 0.08) 0%, transparent 60%);
   --gradient-card: linear-gradient(180deg, var(--bg-card) 0%, rgba(22, 22, 31, 0.6) 100%);
   --gradient-glow: radial-gradient(ellipse at 50% 0%, var(--amber-glow) 0%, transparent 70%);
@@ -390,17 +390,35 @@ ul, ol { list-style: none; }
   width: 100%;
   padding: var(--space-md) var(--space-lg);
   background: var(--gradient-primary);
+  background-size: 200% 200%;
   color: #fff;
   font-weight: 700;
   font-size: var(--font-size-base);
   border-radius: var(--radius-full);
-  transition: all var(--transition-base);
+  transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
   box-shadow: var(--shadow-glow-amber);
   margin-bottom: var(--space-lg);
+  position: relative;
+  overflow: hidden;
+}
+.btn-spill-big::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.25), transparent);
+  transform: translateX(-100%);
+  transition: transform 0.6s ease;
+}
+.btn-spill-big:hover::after {
+  transform: translateX(100%);
 }
 .btn-spill-big:hover {
-  transform: scale(1.03);
-  box-shadow: 0 0 30px var(--amber-glow), 0 0 80px rgba(245,158,11,0.1);
+  transform: translateY(-3px) scale(1.03);
+  box-shadow: 0 10px 30px var(--amber-glow), 0 0 80px rgba(245,158,11,0.2);
+  background-position: 100% 50%;
 }
 .profile-link {
   display: flex;
@@ -447,7 +465,8 @@ ul, ol { list-style: none; }
   right: 0;
   left: var(--sidebar-width);
   transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  height: var(--topbar-height);
+  height: calc(var(--topbar-height) + env(safe-area-inset-top, 0px));
+  padding-top: env(safe-area-inset-top, 0px);
   background: rgba(10, 10, 15, 0.85);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
@@ -455,7 +474,8 @@ ul, ol { list-style: none; }
   display: none;
   align-items: center;
   justify-content: space-between;
-  padding: 0 var(--space-lg);
+  padding-left: var(--space-lg);
+  padding-right: var(--space-lg);
   z-index: 90;
 }
 .topbar.hide-on-scroll {
@@ -490,7 +510,8 @@ ul, ol { list-style: none; }
   bottom: 0;
   left: 0;
   right: 0;
-  height: var(--bottomnav-height);
+  height: calc(var(--bottomnav-height) + env(safe-area-inset-bottom, 0px));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
   background: rgba(12, 12, 18, 0.95);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
@@ -498,7 +519,8 @@ ul, ol { list-style: none; }
   display: none;
   align-items: center;
   justify-content: space-around;
-  padding: 0 var(--space-sm);
+  padding-left: var(--space-sm);
+  padding-right: var(--space-sm);
   z-index: 90;
 }
 .bnav-link {
@@ -626,12 +648,13 @@ ul, ol { list-style: none; }
   opacity: 0;
   transform: translateY(-10px);
 }
+
 @keyframes toast-drop-in {
   from { opacity: 0; transform: translateY(-12px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
-/* â”€â”€â”€ Responsive â”€â”€â”€ */
+/* ─── Responsive ─── */
 @media (max-width: 768px) {
   .sidebar {
     transform: translateX(-100%);
@@ -651,18 +674,11 @@ ul, ol { list-style: none; }
     display: flex;
   }
   .page {
-    padding: calc(var(--topbar-height) + var(--space-lg)) var(--space-lg) calc(var(--bottomnav-height) + var(--space-lg));
+    padding: calc(var(--topbar-height) + var(--space-lg) + env(safe-area-inset-top, 0px)) var(--space-lg) calc(var(--bottomnav-height) + var(--space-lg) + env(safe-area-inset-bottom, 0px));
   }
 }
 
-@media (min-width: 769px) {
-  .page {
-    padding-top: var(--space-3xl);
-    padding-bottom: var(--space-3xl);
-  }
-}
-
-/* â”€â”€â”€ Skeleton Loading â”€â”€â”€ */
+/* ─── Skeleton Loading ─── */
 @keyframes shimmer {
   0% { background-position: -1000px 0; }
   100% { background-position: 1000px 0; }

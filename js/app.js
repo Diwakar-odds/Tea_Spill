@@ -18,14 +18,30 @@ export const App = {
   history: [],
   verificationStatus: 'unverified',
   _liveSyncTimer: null,
+  unreadNotificationCount: 0,
+
+  updateUnreadBadge(count) {
+    this.unreadNotificationCount = count;
+    const topBadge = document.getElementById('topbar-unread-badge');
+    const sideBadge = document.getElementById('sidebar-unread-badge');
+    if (count > 0) {
+      if (topBadge) topBadge.classList.remove('hidden');
+      if (sideBadge) sideBadge.classList.remove('hidden');
+    } else {
+      if (topBadge) topBadge.classList.add('hidden');
+      if (sideBadge) sideBadge.classList.add('hidden');
+    }
+  },
+
 
   /* ─── Onboarding state ─── */
   _onboardingAlias: null,
   _onboardingEmoji: null,
 
   async init() {
-    const switchedToHosted = await this._tryHybridHostedTakeover();
-    if (switchedToHosted) return;
+
+    // Initialize IndexedDB storage and migrate old data
+    await Storage.initDB();
 
     // Load full college database first
     await Storage.loadCollegesJSON();
@@ -139,8 +155,10 @@ export const App = {
               if (Utils.toast) Utils.toast(`🔔 ${notification.title}: ${notification.body}`, 'success');
               if (Utils.playNotificationSound) Utils.playNotificationSound();
             }
+            App.updateUnreadBadge(App.unreadNotificationCount + 1);
 
             if (document.visibilityState === 'hidden' && 'Notification' in window && Notification.permission === 'granted') {
+
               new Notification(notification.title || 'Tea Spill', {
                 body: notification.body || 'You have a new notification.',
                 icon: '/branding/icon-192x192.png'
@@ -152,6 +170,11 @@ export const App = {
         // Register Native Push Notifications if returning to a wrapped Mobile App
         this._setupCapacitorPush();
         this._setupWebPush();
+
+        if (window.API && API.getUnreadNotificationCount) {
+          const count = await API.getUnreadNotificationCount();
+          this.updateUnreadBadge(count);
+        }
 
         // Start sync in background so first screen cannot be blocked by network stalls.
         this._syncSpillsFromCloudWithTimeout();
@@ -412,7 +435,7 @@ export const App = {
 
     // Show the app
     setTimeout(() => {
-      this._enterApp('pending');
+      this._enterApp(typeof success === 'string' ? success : 'pending');
     }, 500);
   },
 
@@ -563,59 +586,7 @@ export const App = {
     }
   },
 
-  async _tryHybridHostedTakeover() {
-    const cfg =
-      typeof window.TEA_SPILL_CONFIG === 'object' && window.TEA_SPILL_CONFIG
-        ? window.TEA_SPILL_CONFIG
-        : {};
 
-    const otaMode = String(cfg.MOBILE_OTA_MODE || 'hybrid').toLowerCase();
-    if (otaMode !== 'hybrid') return false;
-
-    const host = (window.location && window.location.hostname) || '';
-    const isLocalWebViewHost = host === 'localhost' || host === '127.0.0.1';
-    if (!isLocalWebViewHost) return false;
-
-    // DISABLED on native Capacitor apps: redirecting the WebView to a remote URL
-    // pollutes the browser history stack and causes the hardware back button to
-    // navigate to the old URL instead of exiting the app. The local bundle
-    // shipped inside the APK is the source of truth.
-    const cap = window.Capacitor || null;
-    const platform = cap && typeof cap.getPlatform === 'function' ? cap.getPlatform() : 'web';
-    const isNativeApp = platform === 'android' || platform === 'ios';
-    if (isNativeApp) {
-      console.info('[App Hybrid] Skipping remote takeover on native app to avoid back-button issues.');
-      return false;
-    }
-
-    if (sessionStorage.getItem('ts_hybrid_remote_attempted') === '1') return false;
-    sessionStorage.setItem('ts_hybrid_remote_attempted', '1');
-
-    const remoteUrl = String(cfg.MOBILE_REMOTE_APP_URL || '').trim();
-    if (!remoteUrl || !/^https:\/\//i.test(remoteUrl)) return false;
-
-    const timeoutMs = Number.parseInt(cfg.MOBILE_REMOTE_BOOT_TIMEOUT_MS, 10) || 2500;
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), timeoutMs);
-
-    try {
-      await fetch(remoteUrl, {
-        method: 'GET',
-        mode: 'no-cors',
-        cache: 'no-store',
-        signal: controller.signal
-      });
-
-      const joiner = remoteUrl.includes('?') ? '&' : '?';
-      window.location.replace(`${remoteUrl}${joiner}mobile_mode=hybrid`);
-      return true;
-    } catch (error) {
-      console.info('[App Hybrid] Remote app unavailable. Staying on local bundle.', error);
-      return false;
-    } finally {
-      clearTimeout(timeout);
-    }
-  },
 
   /* ═══════════════════════════════════════════
      NAVIGATION

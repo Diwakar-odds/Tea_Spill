@@ -330,14 +330,14 @@ Build script auto-generates `runtime-config.js` during deploy.
 - [x] Double-tap to react animation
 - [x] Tea Points gamification + badge system
 - [x] Admin moderation panel (nuke, ban)
-- [ ] Notifications inbox / activity tab
+- [x] Notifications inbox / activity tab
 - [ ] Follow specific users
 - [ ] Comment reactions and threaded replies
 - [ ] Short video / Reels-style posting
 - [ ] Automated moderation scoring (AI)
 - [ ] iOS delivery path
 - [ ] Deep links per post (shareable URLs)
-- [ ] Self-destruct post auto-deletion scheduler
+- [x] Self-destruct post auto-deletion scheduler
 
 ---
 

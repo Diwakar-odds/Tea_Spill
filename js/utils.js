@@ -51,9 +51,12 @@ export const Utils = {
   /** Escape HTML to prevent XSS. */
   escapeHtml(text) {
     if (!text) return '';
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
+    return String(text)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   },
 
   /** Convert body text to HTML paragraphs. */
@@ -255,8 +258,24 @@ export const Utils = {
     if (!text) return '';
     // Highlight @usernames (Route to profile by searching alias or if we don't have id, route to explore)
     text = text.replace(/(@[a-zA-Z0-9_]+)/g, '<span class="mention" style="color:var(--sky); cursor:pointer; font-weight:600;" onclick="App.navigate(\'explore\', \'$1\'); event.stopPropagation();">$1</span>');
-    // Highlight #hashtags (Route to explore search)
     text = text.replace(/(#[a-zA-Z0-9_]+)/g, '<span class="hashtag" style="color:var(--primary); cursor:pointer; font-weight:600;" onclick="App.navigate(\'explore\', \'$1\'); event.stopPropagation();">$1</span>');
     return text;
+  },
+
+  logError(error, context = 'Unknown') {
+    console.error(`[Error] ${context}:`, error);
+    
+    // Attempt to queue for cloud logging
+    if (window.Storage && Storage.addToSyncQueue) {
+      Storage.addToSyncQueue({
+        type: 'log_error',
+        payload: {
+          context,
+          message: error && error.message ? error.message : String(error),
+          stack: error && error.stack ? error.stack : '',
+          user_agent: navigator.userAgent
+        }
+      });
+    }
   }
 };

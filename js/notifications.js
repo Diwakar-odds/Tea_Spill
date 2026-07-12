@@ -110,6 +110,10 @@ export const Notifications = {
       });
       if (updated) Storage.saveUser(user);
     }
+    
+    if (typeof window.App !== 'undefined' && App.updateUnreadBadge) {
+      App.updateUnreadBadge(0);
+    }
   },
 
   async _notificationCard(n) {

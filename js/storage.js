@@ -1,44 +1,126 @@
 /* ═══════════════════════════════════════════════════
-   TEA SPILL ☕ — localStorage Persistence Layer
+   TEA SPILL ☕ — IndexedDB Persistence Layer
    ═══════════════════════════════════════════════════ */
 
 'use strict';
 
 import { MOCK_SPILLS, MOCK_PAGES, MOCK_GROUPS, MOCK_CHANNELS, DEFAULT_COLLEGES, ALIASES_ADJECTIVES, ALIASES_NOUNS } from './data.js';
 
+// Lightweight IndexedDB wrapper
+const IDB = {
+  dbPromise: null,
+  init() {
+    if (!this.dbPromise) {
+      this.dbPromise = new Promise((resolve, reject) => {
+        const req = indexedDB.open('TeaSpillDB', 1);
+        req.onupgradeneeded = (e) => {
+          e.target.result.createObjectStore('store');
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+    return this.dbPromise;
+  },
+  async get(key) {
+    const db = await this.init();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction('store', 'readonly');
+      const req = tx.objectStore('store').get(key);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  },
+  async set(key, val) {
+    const db = await this.init();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction('store', 'readwrite');
+      const req = tx.objectStore('store').put(val, key);
+      req.onsuccess = () => resolve();
+      req.onerror = () => reject(req.error);
+    });
+  },
+  async remove(key) {
+    const db = await this.init();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction('store', 'readwrite');
+      const req = tx.objectStore('store').delete(key);
+      req.onsuccess = () => resolve();
+      req.onerror = () => reject(req.error);
+    });
+  }
+};
+
 export const Storage = {
   PREFIX: 'teaspill_',
   _jsonColleges: [],
   _jsonLoaded: false,
 
-  /**
-   * Read a value from localStorage.
-   * @param {string} key
-   * @returns {*|null}
-   */
-  get(key) {
-    try {
-      const raw = localStorage.getItem(this.PREFIX + key);
-      return raw ? JSON.parse(raw) : null;
-    } catch { return null; }
+  async initDB() {
+    await IDB.init();
+    await this.migrateFromLocalStorage();
   },
 
-  /**
-   * Write a value to localStorage.
-   * @param {string} key
-   * @param {*} value
-   */
-  set(key, value) {
+  async migrateFromLocalStorage() {
     try {
-      localStorage.setItem(this.PREFIX + key, JSON.stringify(value));
+      const migratedFlag = localStorage.getItem('teaspill_migrated');
+      if (migratedFlag === '1') return;
+
+      console.log('[Storage] Migrating from localStorage to IndexedDB...');
+      const keysToMigrate = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key && key.startsWith(this.PREFIX)) {
+          keysToMigrate.push(key);
+        }
+      }
+
+      for (const key of keysToMigrate) {
+        try {
+          const raw = localStorage.getItem(key);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            const shortKey = key.replace(this.PREFIX, '');
+            await this.set(shortKey, parsed);
+          }
+        } catch (err) {
+          console.warn(`[Storage] Failed to migrate key ${key}`, err);
+        }
+      }
+
+      localStorage.setItem('teaspill_migrated', '1');
+      for (const key of keysToMigrate) {
+        localStorage.removeItem(key);
+      }
+      console.log('[Storage] Migration complete.');
     } catch (e) {
-      console.warn('[Storage] quota exceeded or unavailable:', e);
+      console.warn('[Storage] Migration error:', e);
     }
   },
 
-  /** Remove a key from localStorage. */
-  remove(key) {
-    localStorage.removeItem(this.PREFIX + key);
+  async get(key) {
+    try {
+      const raw = await IDB.get(this.PREFIX + key);
+      return raw !== undefined ? raw : null;
+    } catch { return null; }
+  },
+
+  async set(key, value) {
+    try {
+      await IDB.set(this.PREFIX + key, value);
+    } catch (e) {
+      if (window.Utils && Utils.logError) Utils.logError(e, 'Storage.set');
+      else console.warn('[Storage] DB write failed:', e);
+    }
+  },
+
+  async remove(key) {
+    try {
+      await IDB.remove(this.PREFIX + key);
+    } catch (e) {
+      if (window.Utils && Utils.logError) Utils.logError(e, 'Storage.remove');
+      else console.warn('[Storage] DB delete failed:', e);
+    }
   },
 
   /* ─── Colleges JSON loader ─── */
@@ -77,8 +159,9 @@ export const Storage = {
 
   /* ─── User ─── */
 
-  getUser() {
-    return this.get('user') || {
+  async getUser() {
+    const user = await this.get('user');
+    return user || {
       alias: null,
       aliasEmoji: '👤',
       teaPoints: 0,
@@ -103,15 +186,13 @@ export const Storage = {
 
   _cloudSyncTimer: null,
 
-  saveUser(user, skipCloudSync = false) { 
-    this.set('user', user); 
+  async saveUser(user, skipCloudSync = false) { 
+    await this.set('user', user); 
     
-    // Cross-device sync stores only minimal public profile fields.
-    // Debounced to prevent Supabase rate-limiting on rapid state changes.
     if (!skipCloudSync && window.API && API.client) {
       clearTimeout(this._cloudSyncTimer);
-      this._cloudSyncTimer = setTimeout(() => {
-        const u = this.getUser(); // Read fresh to batch all recent changes
+      this._cloudSyncTimer = setTimeout(async () => {
+        const u = await this.getUser();
 
         const safeProfile = {
           alias: u.alias,
@@ -126,7 +207,10 @@ export const Storage = {
 
         API.client.auth.updateUser({ 
           data: { tea_profile: safeProfile } 
-        }).catch(err => console.warn('[Cloud Sync] Meta backup failed:', err));
+        }).catch(err => {
+          if (window.Utils && Utils.logError) Utils.logError(err, 'Storage.saveUser cloud sync');
+          else console.warn('[Cloud Sync] Meta backup failed:', err);
+        });
 
         const preferences = {
           savedSpills: u.savedSpills || [],
@@ -141,14 +225,13 @@ export const Storage = {
         };
         
         API.syncUserPreferences(preferences);
-      }, 1500); // 1.5s debounce — batches rapid saves
+      }, 1500);
     }
   },
 
-  getAllUsers() {
-    let users = this.get('users') || [];
+  async getAllUsers() {
+    let users = await this.get('users') || [];
     if (users.length === 0) {
-      // Initialize mock users for testing
       for (let i = 0; i < 8; i++) {
         const adj = ALIASES_ADJECTIVES[i % ALIASES_ADJECTIVES.length];
         const noun = ALIASES_NOUNS[i % ALIASES_NOUNS.length];
@@ -163,37 +246,38 @@ export const Storage = {
           collegeName: 'IIT Delhi'
         });
       }
-      this.set('users', users);
+      await this.set('users', users);
     }
     
-    // Ensure current user is in the list
-    const currentUser = this.getUser();
+    const currentUser = await this.getUser();
     if (currentUser.id && !users.find(u => u.id === currentUser.id)) {
       users.push(currentUser);
-      this.set('users', users);
+      await this.set('users', users);
     }
     return users;
   },
 
-  getUserById(id) {
-    if (this.getUser().id === id) return this.getUser();
-    return this.getAllUsers().find(u => u.id === id);
+  async getUserById(id) {
+    const currentUser = await this.getUser();
+    if (currentUser.id === id) return currentUser;
+    const users = await this.getAllUsers();
+    return users.find(u => u.id === id);
   },
 
-  saveUserById(userObj) {
-    if (this.getUser().id === userObj.id) {
-      this.saveUser(userObj);
+  async saveUserById(userObj) {
+    const currentUser = await this.getUser();
+    if (currentUser.id === userObj.id) {
+      await this.saveUser(userObj);
       return;
     }
-    const users = this.getAllUsers();
+    const users = await this.getAllUsers();
     const idx = users.findIndex(u => u.id === userObj.id);
     if (idx !== -1) {
       users[idx] = userObj;
     } else {
-      // User not in array yet — push them (important for friend profiles fetched from cloud)
       users.push(userObj);
     }
-    this.set('users', users);
+    await this.set('users', users);
   },
 
   async sendFriendRequest(fromId, toId) {
@@ -205,15 +289,15 @@ export const Storage = {
       }
       Utils.toast('Friend request sent! 🤝', 'success');
     }
-    const fromUser = this.getUserById(fromId);
-    const toUser = this.getUserById(toId);
+    const fromUser = await this.getUserById(fromId);
+    const toUser = await this.getUserById(toId);
 
     if (fromUser) {
       if (!fromUser.friendRequestsSent) fromUser.friendRequestsSent = [];
       if (!fromUser.friendRequestsSent.includes(toId)) {
         fromUser.friendRequestsSent.push(toId);
       }
-      this.saveUserById(fromUser);
+      await this.saveUserById(fromUser);
     }
     if (toUser) {
       if (!toUser.friendRequestsReceived) toUser.friendRequestsReceived = [];
@@ -230,7 +314,7 @@ export const Storage = {
           timestamp: Date.now()
         });
       }
-      this.saveUserById(toUser);
+      await this.saveUserById(toUser);
     }
   },
 
@@ -242,8 +326,8 @@ export const Storage = {
         return;
       }
     }
-    const fromUser = this.getUserById(fromId);
-    const toUser = this.getUserById(toId);
+    const fromUser = await this.getUserById(fromId);
+    const toUser = await this.getUserById(toId);
 
     if (fromUser) {
       fromUser.friendRequestsSent = (fromUser.friendRequestsSent || []).filter(id => id !== toId);
@@ -260,31 +344,31 @@ export const Storage = {
         timeAgo: 'Just now',
         timestamp: Date.now()
       });
-      this.saveUserById(fromUser);
+      await this.saveUserById(fromUser);
     }
     if (toUser) {
       toUser.friendRequestsSent = (toUser.friendRequestsSent || []).filter(id => id !== fromId);
       toUser.friendRequestsReceived = (toUser.friendRequestsReceived || []).filter(id => id !== fromId);
       if (!toUser.friends) toUser.friends = [];
       if (!toUser.friends.includes(fromId)) toUser.friends.push(fromId);
-      this.saveUserById(toUser);
+      await this.saveUserById(toUser);
     }
     Utils.toast('Friend request accepted! 🎉', 'success');
   },
 
-  declineFriendRequest(fromId, toId) {
+  async declineFriendRequest(fromId, toId) {
     if (window.API && API.isLive) {
       API.updateFriendshipStatus(fromId, 'declined');
     }
-    const toUser = this.getUserById(toId);
-    const fromUser = this.getUserById(fromId);
+    const toUser = await this.getUserById(toId);
+    const fromUser = await this.getUserById(fromId);
     if (toUser) {
       toUser.friendRequestsReceived = toUser.friendRequestsReceived.filter(id => id !== fromId);
-      this.saveUserById(toUser);
+      await this.saveUserById(toUser);
     }
     if (fromUser) {
       fromUser.friendRequestsSent = fromUser.friendRequestsSent.filter(id => id !== toId);
-      this.saveUserById(fromUser);
+      await this.saveUserById(fromUser);
     }
   },
 
@@ -296,48 +380,48 @@ export const Storage = {
         return;
       }
     }
-    const user = this.getUserById(userId);
-    const friend = this.getUserById(friendId);
+    const user = await this.getUserById(userId);
+    const friend = await this.getUserById(friendId);
 
     if (user) {
       user.friends = (user.friends || []).filter(id => id !== friendId);
-      this.saveUserById(user);
+      await this.saveUserById(user);
     }
     if (friend) {
       friend.friends = (friend.friends || []).filter(id => id !== userId);
-      this.saveUserById(friend);
+      await this.saveUserById(friend);
     }
     Utils.toast('Unfriended.', 'info');
   },
 
-  blockUser(userIdToBlock) {
-    const user = this.getUser();
+  async blockUser(userIdToBlock) {
+    const user = await this.getUser();
     if (!user.blockedUsers) user.blockedUsers = [];
     if (!user.blockedUsers.includes(userIdToBlock)) {
       user.blockedUsers.push(userIdToBlock);
-      this.saveUser(user);
+      await this.saveUser(user);
     }
   },
 
-  unblockUser(userIdToUnblock) {
-    const user = this.getUser();
+  async unblockUser(userIdToUnblock) {
+    const user = await this.getUser();
     if (user.blockedUsers) {
       user.blockedUsers = user.blockedUsers.filter(id => id !== userIdToUnblock);
-      this.saveUser(user);
+      await this.saveUser(user);
     }
   },
 
   /* ─── Chats ─── */
-  getChats() {
-    return this.get('chats') || [];
+  async getChats() {
+    return await this.get('chats') || [];
   },
 
-  saveChats(chats) {
-    this.set('chats', chats);
+  async saveChats(chats) {
+    await this.set('chats', chats);
   },
 
-  getChatBetween(userId1, userId2) {
-    const chats = this.getChats();
+  async getChatBetween(userId1, userId2) {
+    const chats = await this.getChats();
     let chat = chats.find(c => 
       (c.participants.includes(userId1) && c.participants.includes(userId2))
     );
@@ -349,13 +433,13 @@ export const Storage = {
         updatedAt: Date.now()
       };
       chats.push(chat);
-      this.saveChats(chats);
+      await this.saveChats(chats);
     }
     return chat;
   },
 
-  sendMessage(chatId, senderId, text) {
-    const chats = this.getChats();
+  async sendMessage(chatId, senderId, text) {
+    const chats = await this.getChats();
     const chat = chats.find(c => c.id === chatId);
     if (!chat) return null;
 
@@ -369,12 +453,12 @@ export const Storage = {
 
     chat.messages.push(message);
     chat.updatedAt = Date.now();
-    this.saveChats(chats);
+    await this.saveChats(chats);
     return message;
   },
 
-  markChatRead(chatId, userId) {
-    const chats = this.getChats();
+  async markChatRead(chatId, userId) {
+    const chats = await this.getChats();
     const chat = chats.find(c => c.id === chatId);
     if (!chat) return;
 
@@ -387,31 +471,74 @@ export const Storage = {
     });
 
     if (modified) {
-      this.saveChats(chats);
+      await this.saveChats(chats);
+    }
+  },
+
+  /* ─── Offline Queue ─── */
+  async getSyncQueue() {
+    return await this.get('sync_queue') || [];
+  },
+
+  async addToSyncQueue(mutation) {
+    const queue = await this.getSyncQueue();
+    queue.push({ ...mutation, _id: Date.now() + Math.random().toString(36).substr(2, 9) });
+    await this.set('sync_queue', queue);
+  },
+
+  async removeFromSyncQueue(id) {
+    let queue = await this.getSyncQueue();
+    queue = queue.filter(q => q._id !== id);
+    await this.set('sync_queue', queue);
+  },
+
+  async flushSyncQueue() {
+    if (!window.API || !API.isLive || !API.client) return;
+    const queue = await this.getSyncQueue();
+    if (queue.length === 0) return;
+
+    for (const mutation of queue) {
+      try {
+        if (mutation.type === 'react') {
+          await API.reactToSpill(mutation.spillId, mutation.nextReactionId, mutation.currentReactionId);
+        } else if (mutation.type === 'add_spill') {
+          const { error } = await API.client.from('spills').insert([mutation.payload]);
+          if (error && window.Utils && Utils.logError) Utils.logError(error, 'flushSyncQueue add_spill');
+        } else if (mutation.type === 'add_comment') {
+          const { error } = await API.client.from('comments').insert([mutation.payload]);
+          if (error && window.Utils && Utils.logError) Utils.logError(error, 'flushSyncQueue add_comment');
+        }
+        await this.removeFromSyncQueue(mutation._id);
+      } catch (err) {
+        if (window.Utils && Utils.logError) Utils.logError(err, 'flushSyncQueue');
+      }
     }
   },
 
   /* ─── Spills ─── */
   _spillsCache: null,
 
-  getSpills() {
+  async getSpills() {
     if (this._spillsCache) return this._spillsCache;
-    const stored = this.get('spills') || [];
+    const stored = await this.get('spills') || [];
     
-    // Always merge mock spills with whatever is in storage
     const allSpills = [...stored];
     const storedIds = new Set(stored.map(s => s.id));
-    MOCK_SPILLS.forEach(m => {
-      if (!storedIds.has(m.id)) allSpills.push(m);
-    });
+    const isDev = typeof process !== 'undefined' && process.env && process.env.NODE_ENV !== 'production';
+    const shouldInjectMock = isDev || (window.API && window.API.isLive === false);
+    if (shouldInjectMock) {
+      MOCK_SPILLS.forEach(m => {
+        if (!storedIds.has(m.id)) allSpills.push(m);
+      });
+    }
     
     this._spillsCache = allSpills;
     return this._spillsCache;
   },
 
-  saveSpills(spills) { 
+  async saveSpills(spills) { 
     this._spillsCache = spills;
-    this.set('spills', spills); 
+    await this.set('spills', spills); 
   },
 
   async addSpill(spill) {
@@ -422,7 +549,6 @@ export const Storage = {
       return { ok: false, error: 'Your account is pending verification.' };
     }
 
-    // In live mode, write to cloud first to prevent phantom local posts.
     if (window.API && API.isLive && API.client) {
       const authId = await API.getCurrentUserId();
       if (!authId) {
@@ -464,7 +590,8 @@ export const Storage = {
 
       const { error } = await API.client.from('spills').insert([payload]);
       if (error) {
-        console.warn('[Storage] Failed to push spill to Supabase:', error);
+        if (window.Utils && Utils.logError) Utils.logError(error, 'Storage.addSpill');
+        else console.warn('[Storage] Failed to push spill to Supabase:', error);
         if (/media_urls/i.test(error.message || '') && /column/i.test(error.message || '')) {
           return {
             ok: false,
@@ -478,30 +605,50 @@ export const Storage = {
         };
       }
 
-      // Pull canonical rows from cloud after successful insert.
       await this.syncSpillsFromCloud();
       return { ok: true };
     }
 
-    const spills = this.getSpills();
+    const spills = await this.getSpills();
     spill.alias = spill.alias || 'Tea User';
     spill.aliasEmoji = '👤';
     spill.mediaUrls = Array.isArray(spill.mediaUrls) ? spill.mediaUrls : [];
     spills.unshift(spill);
-    this.saveSpills(spills);
+    await this.saveSpills(spills);
+
+    const payload = {
+      spill_id: spill.id,
+      user_id: window.Storage ? (await Storage.getUser()).id : null,
+      college_id: spill.collegeId || null,
+      college_name: spill.collegeName || null,
+      department: spill.department || null,
+      section: spill.section || null,
+      category: spill.category,
+      title: spill.title,
+      body: spill.body,
+      alias: spill.alias,
+      alias_emoji: spill.aliasEmoji,
+      media_urls: spill.mediaUrls,
+      self_destruct: spill.selfDestruct || false,
+      reactions: { sip: 0, fire: 0, shook: 0, dead: 0, cap: 0 }
+    };
+    await this.addToSyncQueue({ type: 'add_spill', payload });
+
     return { ok: true };
   },
 
-  removeSpill(spillId) {
-    let spills = this.getSpills();
+  async removeSpill(spillId) {
+    let spills = await this.getSpills();
     spills = spills.filter(s => s.id !== spillId);
-    this.saveSpills(spills);
+    await this.saveSpills(spills);
     
-    // [Supabase] Background Sync: Remove from cloud
     if (API.isLive && API.client) {
       API.client.from('spills').delete().eq('spill_id', spillId)
         .then(({ error }) => {
-          if (error) console.warn('[Storage] Failed to delete spill from Supabase:', error);
+          if (error) {
+            if (window.Utils && Utils.logError) Utils.logError(error, 'Storage.removeSpill');
+            else console.warn('[Storage] Failed to delete spill from Supabase:', error);
+          }
         });
     }
 
@@ -509,21 +656,22 @@ export const Storage = {
   },
 
   /**
-   * [Supabase] Fetch latest spills from the cloud and update local cache.
-   * This allows the UI to remain instantaneous using local data,
-   * while getting fresh data in the background.
+   * [Supabase] Fetch latest spills from the cloud with pagination.
    */
-  async syncSpillsFromCloud() {
+  async syncSpillsFromCloud(pageOffset = 0, limit = 20) {
     if (!API.isLive || !API.client) return;
     try {
-      const { data, error } = await API.client.from('spills').select('*').order('created_at', { ascending: false });
+      const { data, error } = await API.client.from('spills')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .range(pageOffset, pageOffset + limit - 1);
       
       if (error) {
-        console.warn('[Storage] Supabase sync failed:', error);
+        if (window.Utils && Utils.logError) Utils.logError(error, 'Storage.syncSpillsFromCloud');
+        else console.warn('[Storage] Supabase sync failed:', error);
         return;
       }
 
-      // Map Supabase structure back to our local JS camelCase format
       const cloudSpills = data.map(r => ({
         id: r.spill_id,
         userId: r.user_id,
@@ -542,40 +690,95 @@ export const Storage = {
         createdAt: new Date(r.created_at).getTime()
       }));
 
-      // Combine live spills and mock spills, ensuring no duplicates by ID
-      const allSpills = [...cloudSpills];
-      const liveIds = new Set(cloudSpills.map(s => s.id));
-      MOCK_SPILLS.forEach(m => {
-        if (!liveIds.has(m.id)) allSpills.push(m);
-      });
-      
-      this.saveSpills(allSpills);
+      // Combine with existing cache (upsert based on id)
+      let allSpills = [];
+      if (pageOffset === 0) {
+        allSpills = [...cloudSpills];
+      } else {
+        allSpills = await this.getSpills();
+        const existingIds = new Set(allSpills.map(s => s.id));
+        for (const cs of cloudSpills) {
+          if (!existingIds.has(cs.id)) {
+            allSpills.push(cs);
+          }
+        }
+      }
 
-      // Reconcile local user spill counters with canonical cloud data.
+      // Apply offline queue mutations to preserve offline state
+      const queue = await this.getSyncQueue();
+      for (const mutation of queue) {
+        if (mutation.type === 'react') {
+          const target = allSpills.find(s => s.id === mutation.spillId);
+          if (target) {
+            target.reactions = target.reactions || { sip: 0, fire: 0, shook: 0, dead: 0, cap: 0 };
+            if (mutation.currentReactionId) {
+              target.reactions[mutation.currentReactionId] = Math.max((target.reactions[mutation.currentReactionId] || 0) - 1, 0);
+            }
+            if (mutation.nextReactionId) {
+              target.reactions[mutation.nextReactionId] = (target.reactions[mutation.nextReactionId] || 0) + 1;
+            }
+          }
+        } else if (mutation.type === 'add_spill') {
+          const fakeSpill = {
+            id: mutation.payload.spill_id,
+            userId: mutation.payload.user_id,
+            collegeId: mutation.payload.college_id,
+            collegeName: mutation.payload.college_name,
+            department: mutation.payload.department,
+            section: mutation.payload.section,
+            category: mutation.payload.category,
+            title: mutation.payload.title,
+            body: mutation.payload.body,
+            alias: mutation.payload.alias,
+            aliasEmoji: mutation.payload.alias_emoji,
+            mediaUrls: mutation.payload.media_urls,
+            selfDestruct: mutation.payload.self_destruct,
+            reactions: mutation.payload.reactions,
+            createdAt: Date.now()
+          };
+          if (!allSpills.find(s => s.id === fakeSpill.id)) {
+            allSpills.unshift(fakeSpill);
+          }
+        }
+      }
+
+      if (pageOffset === 0) {
+        const liveIds = new Set(cloudSpills.map(s => s.id));
+        MOCK_SPILLS.forEach(m => {
+          if (!liveIds.has(m.id)) allSpills.push(m);
+        });
+      }
+      
+      await this.saveSpills(allSpills);
+
       const currentAuthId = await API.getCurrentUserId();
       if (currentAuthId) {
         const myCloudSpillIds = cloudSpills
           .filter(s => s.userId === currentAuthId)
           .map(s => s.id);
 
-        const user = this.getUser();
-        user.mySpillIds = myCloudSpillIds;
-        user.spills = myCloudSpillIds.length;
-        this.saveUser(user, true);
+        const user = await this.getUser();
+        user.mySpillIds = user.mySpillIds || [];
+        for (const id of myCloudSpillIds) {
+          if (!user.mySpillIds.includes(id)) user.mySpillIds.push(id);
+        }
+        user.spills = user.mySpillIds.length;
+        await this.saveUser(user, true);
       }
 
-      console.log('[Storage] Live spills synced from Supabase.');
+      console.log(`[Storage] Synced ${cloudSpills.length} spills from Supabase (offset: ${pageOffset}).`);
     } catch (e) {
-      console.warn('[Storage] Background sync exception:', e);
+      if (window.Utils && Utils.logError) Utils.logError(e, 'Storage.syncSpillsFromCloud exception');
+      else console.warn('[Storage] Background sync exception:', e);
     }
   },
 
   /* ─── Colleges ─── */
   _customCollegesCache: null,
 
-  getColleges() {
+  async getColleges() {
     if (!this._customCollegesCache) {
-      this._customCollegesCache = this.get('custom_colleges') || [];
+      this._customCollegesCache = await this.get('custom_colleges') || [];
     }
     const custom = this._customCollegesCache;
     const all = [...DEFAULT_COLLEGES, ...this._jsonColleges, ...custom];
@@ -588,13 +791,13 @@ export const Storage = {
     });
   },
 
-  addCollege(college) {
+  async addCollege(college) {
     if (!this._customCollegesCache) {
-      this._customCollegesCache = this.get('custom_colleges') || [];
+      this._customCollegesCache = await this.get('custom_colleges') || [];
     }
     this._customCollegesCache.push(college);
-    this.set('custom_colleges', this._customCollegesCache);
-    return this.getColleges();
+    await this.set('custom_colleges', this._customCollegesCache);
+    return await this.getColleges();
   },
 
   /* ─── Pages / Groups / Channels ─── */
@@ -602,22 +805,37 @@ export const Storage = {
   _groupsCache: null,
   _channelsCache: null,
 
-  getPages()    { 
-    if (!this._pagesCache) this._pagesCache = this.get('pages') || [...MOCK_PAGES]; 
+  async getPages()    { 
+    if (!this._pagesCache) {
+      const stored = await this.get('pages') || [];
+      const isDev = typeof process !== 'undefined' && process.env && process.env.NODE_ENV !== 'production';
+      const shouldInjectMock = isDev || (window.API && window.API.isLive === false);
+      this._pagesCache = stored.length ? stored : (shouldInjectMock ? [...MOCK_PAGES] : []);
+    }
     return this._pagesCache; 
   },
-  getGroups()   { 
-    if (!this._groupsCache) this._groupsCache = this.get('groups') || [...MOCK_GROUPS]; 
+  async getGroups()   { 
+    if (!this._groupsCache) {
+      const stored = await this.get('groups') || [];
+      const isDev = typeof process !== 'undefined' && process.env && process.env.NODE_ENV !== 'production';
+      const shouldInjectMock = isDev || (window.API && window.API.isLive === false);
+      this._groupsCache = stored.length ? stored : (shouldInjectMock ? [...MOCK_GROUPS] : []);
+    }
     return this._groupsCache; 
   },
-  getChannels() { 
-    if (!this._channelsCache) this._channelsCache = this.get('channels') || [...MOCK_CHANNELS]; 
+  async getChannels() { 
+    if (!this._channelsCache) {
+      const stored = await this.get('channels') || [];
+      const isDev = typeof process !== 'undefined' && process.env && process.env.NODE_ENV !== 'production';
+      const shouldInjectMock = isDev || (window.API && window.API.isLive === false);
+      this._channelsCache = stored.length ? stored : (shouldInjectMock ? [...MOCK_CHANNELS] : []);
+    }
     return this._channelsCache; 
   },
 
-  savePages(p)    { this._pagesCache = p; this.set('pages', p); },
-  saveGroups(g)   { this._groupsCache = g; this.set('groups', g); },
-  saveChannels(c) { this._channelsCache = c; this.set('channels', c); },
+  async savePages(p)    { this._pagesCache = p; await this.set('pages', p); },
+  async saveGroups(g)   { this._groupsCache = g; await this.set('groups', g); },
+  async saveChannels(c) { this._channelsCache = c; await this.set('channels', c); },
 
   _buildCollegeIdFromName(name) {
     const normalized = String(name || '')
@@ -630,18 +848,18 @@ export const Storage = {
 
   /* ─── Reports / Moderation ─── */
 
-  getReports() { return this.get('reports') || []; },
+  async getReports() { return await this.get('reports') || []; },
 
-  addReport(report) {
-    const reports = this.getReports();
+  async addReport(report) {
+    const reports = await this.getReports();
     reports.push(report);
-    this.set('reports', reports);
+    await this.set('reports', reports);
   },
 
   /* ─── Awards ─── */
 
-  getAwards() { return this.get('awards') || []; },
-  saveAwards(a) { this.set('awards', a); },
+  async getAwards() { return await this.get('awards') || []; },
+  async saveAwards(a) { await this.set('awards', a); },
 
   /* ─── Helpers ─── */
 

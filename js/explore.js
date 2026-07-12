@@ -10,15 +10,13 @@ import { CATEGORIES } from './data.js';
 
 export const Explore = {
 
-  render(initialQuery) {
+  async render(initialQuery) {
     const page = document.getElementById('page-explore');
-    const spills = Storage.getSpills();
-    const colleges = Storage.getColleges();
+    const spills = await Storage.getSpills();
+    const colleges = (typeof Storage.getColleges === 'function') ? await Storage.getColleges() : Storage._jsonColleges || [];
 
-    // Trending spills (top 5)
     const trending = Utils.sortSpills(spills, 'hot').slice(0, 5);
 
-    // Top colleges by spill + reaction count
     const collegeStats = {};
     spills.forEach(s => {
       if (!s.collegeId) return;
@@ -32,7 +30,6 @@ export const Explore = {
       .sort((a, b) => b.reactions - a.reactions)
       .slice(0, 5);
 
-    // Weekly highlights
     const totalReactions = spills.reduce((sum, s) => sum + Utils.totalReactions(s.reactions), 0);
     const totalComments = spills.reduce((sum, s) => sum + (s.comments?.length || 0), 0);
 
@@ -99,7 +96,7 @@ export const Explore = {
       </div>
       ` : ''}
 
-      <!-- Weekly Stats Banner (Moved to bottom) -->
+      <!-- Weekly Stats Banner -->
       <div class="daily-challenge" style="margin-top:var(--space-3xl);margin-bottom:var(--space-2xl);background:linear-gradient(135deg,#7c3aed,#4c1d95)">
         <div class="daily-challenge-label">📊 Platform Stats</div>
         <div style="display:flex;gap:var(--space-2xl);flex-wrap:wrap;margin-top:var(--space-sm)">
@@ -124,7 +121,7 @@ export const Explore = {
 
       </div>
 
-      <!-- Search Results (hidden by default) -->
+      <!-- Search Results -->
       <div id="explore-search-results" class="hidden" style="margin-top:var(--space-2xl)">
         <div class="search-tabs">
           <div class="search-tab active" data-tab="accounts">Accounts</div>
@@ -139,11 +136,10 @@ export const Explore = {
   },
 
   _bindEvents(spills) {
-    // Category cards
     document.querySelectorAll('#explore-categories .explore-cat-card').forEach(card => {
-      card.addEventListener('click', () => {
+      card.addEventListener('click', async () => {
         Feed.currentCategory = card.dataset.category;
-        Feed.render();
+        await Feed.render();
         App.navigate('feed');
         setTimeout(() => {
           document.querySelectorAll('#feed-category-filter .feed-tab').forEach(t => {
@@ -153,16 +149,12 @@ export const Explore = {
       });
     });
 
-    // Trending items
     document.querySelectorAll('#explore-trending .trending-item').forEach(item => {
       item.addEventListener('click', () => {
         App.navigate('reader', item.dataset.spill);
       });
     });
 
-    // College leaderboard items already handled globally
-
-    // Tabs Logic
     const tabs = document.querySelectorAll('.search-tab');
     const accountsContainer = document.getElementById('search-results-accounts');
     const spillsContainer = document.getElementById('search-results-spills');
@@ -181,12 +173,10 @@ export const Explore = {
       });
     });
 
-    // Search Logic
     const searchInput = document.getElementById('explore-search');
     const searchDropdown = document.getElementById('search-dropdown');
     let debounce = null;
 
-    // 1) Live Autocomplete (Dropdown)
     searchInput.addEventListener('input', () => {
       clearTimeout(debounce);
       const q = searchInput.value.toLowerCase().trim();
@@ -209,9 +199,10 @@ export const Explore = {
           const currentId = await API.getCurrentUserId();
           userResults = userResults.filter(u => u.id !== currentId);
         } else {
-          const allUsers = Storage.getAllUsers();
+          const allUsers = await Storage.getAllUsers();
+          const currentUser = await Storage.getUser();
           userResults = allUsers.filter(u => 
-            u.alias && u.alias.toLowerCase().includes(q) && u.id !== Storage.getUser().id
+            u.alias && u.alias.toLowerCase().includes(q) && u.id !== currentUser.id
           ).slice(0, 5);
         }
 
@@ -233,7 +224,6 @@ export const Explore = {
       }, 300);
     });
 
-    // 2) Comprehensive Search (Enter)
     searchInput.addEventListener('keydown', async (e) => {
       if (e.key === 'Enter') {
         e.preventDefault();
@@ -249,8 +239,7 @@ export const Explore = {
         if (defaultContent) defaultContent.classList.add('hidden');
         resultsContainer.classList.remove('hidden');
 
-        // Render Spills
-        const currentSpills = Storage.getSpills();
+        const currentSpills = await Storage.getSpills();
         const spillResults = currentSpills.filter(s =>
           (s.title || '').toLowerCase().includes(q) ||
           (s.body || '').toLowerCase().includes(q) ||
@@ -258,12 +247,12 @@ export const Explore = {
         );
 
         if (spillResults.length > 0) {
-          spillsContainer.innerHTML = `<div style="margin-top:var(--space-md)">` + spillResults.map(s => Feed._spillCard(s)).join('') + `</div>`;
+          const resolvedSpillsHtml = (await Promise.all(spillResults.map(async s => await Feed._spillCard(s)))).join('');
+          spillsContainer.innerHTML = `<div style="margin-top:var(--space-md)">${resolvedSpillsHtml}</div>`;
         } else {
           spillsContainer.innerHTML = `<div class="empty-state"><div class="empty-state-title">No spills found</div></div>`;
         }
 
-        // Render Accounts
         accountsContainer.innerHTML = '<div style="text-align:center; padding:var(--space-md)">Loading...</div>';
         
         let userResults = [];
@@ -272,9 +261,10 @@ export const Explore = {
           const currentId = await API.getCurrentUserId();
           userResults = userResults.filter(u => u.id !== currentId);
         } else {
-          const allUsers = Storage.getAllUsers();
+          const allUsers = await Storage.getAllUsers();
+          const currentUser = await Storage.getUser();
           userResults = allUsers.filter(u => 
-            u.alias && u.alias.toLowerCase().includes(q) && u.id !== Storage.getUser().id
+            u.alias && u.alias.toLowerCase().includes(q) && u.id !== currentUser.id
           );
         }
 
@@ -295,7 +285,6 @@ export const Explore = {
       }
     });
 
-    // Close dropdown on click outside
     document.addEventListener('click', (e) => {
       if (searchDropdown && !e.target.closest('.search-bar')) {
         searchDropdown.classList.add('hidden');

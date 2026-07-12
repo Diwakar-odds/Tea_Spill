@@ -12,9 +12,9 @@ export const Profile = {
     const page = document.getElementById('page-profile');
     if (!page) return;
 
-    const currentUser = Storage.getUser();
+    const currentUser = await Storage.getUser();
     const isMe = !userId || userId === currentUser.id;
-    let user = isMe ? currentUser : Storage.getUserById(userId);
+    let user = isMe ? currentUser : await Storage.getUserById(userId);
     let dbProfile = null;
     
     if (!user && window.API && API.isLive) {
@@ -45,8 +45,8 @@ export const Profile = {
       return;
     }
 
-    const spills = Storage.getSpills();
-    let friendshipStatus = null; // 'none', 'pending_sent', 'pending_received', 'friends'
+    const spills = await Storage.getSpills();
+    let friendshipStatus = null; 
 
     if (window.API && API.isLive) {
       if (isMe && typeof API.getMyProfile === 'function') {
@@ -64,7 +64,6 @@ export const Profile = {
             if (dbProfile.section) mergedUser.section = dbProfile.section;
             if (!mergedUser.joined && dbProfile.created_at) mergedUser.joined = dbProfile.created_at;
             
-            // Hydrate friends list from accepted friendships
             if (friendships && authId) {
               mergedUser.friends = friendships
                 .filter(f => f.status === 'accepted')
@@ -72,7 +71,7 @@ export const Profile = {
             }
             
             user = mergedUser;
-            Storage.saveUser(user, true);
+            await Storage.saveUser(user, true);
           }
         } catch (err) {
           console.warn('[Profile] Failed to load live profile data:', err);
@@ -95,14 +94,13 @@ export const Profile = {
       }
     }
 
-    // Pre-fetch missing friend profiles before rendering
     if (user.friends && user.friends.length > 0 && window.API && API.isLive) {
       for (const fId of user.friends) {
-        if (!Storage.getUserById(fId)) {
+        if (!(await Storage.getUserById(fId))) {
           try {
             const fp = await API.getUserProfileById(fId);
             if (fp) {
-              Storage.saveUserById({
+              await Storage.saveUserById({
                 id: fp.auth_id || fp.id,
                 alias: fp.username || fp.real_name || 'Unknown',
                 aliasEmoji: fp.preferences?.emoji || '👻',
@@ -122,7 +120,6 @@ export const Profile = {
       }
     }
 
-    // Also fetch pending requests for the Pending section
     let pendingRequests = [];
     if (isMe && window.API && API.isLive) {
       try {
@@ -131,7 +128,7 @@ export const Profile = {
         if (friendships && authId) {
           const pendingReceived = friendships.filter(f => f.status === 'pending' && f.addressee_id === authId);
           for (const pr of pendingReceived) {
-            let requesterProfile = Storage.getUserById(pr.requester_id);
+            let requesterProfile = await Storage.getUserById(pr.requester_id);
             if (!requesterProfile) {
               const rp = await API.getUserProfileById(pr.requester_id);
               if (rp) {
@@ -144,7 +141,7 @@ export const Profile = {
                   friendRequestsSent: [],
                   friendRequestsReceived: []
                 };
-                Storage.saveUserById(requesterProfile);
+                await Storage.saveUserById(requesterProfile);
               }
             }
             if (requesterProfile) {
@@ -154,6 +151,14 @@ export const Profile = {
         }
       } catch(e) {
         console.warn('[Profile] Failed to fetch pending requests:', e);
+      }
+    }
+
+    const resolvedFriends = [];
+    if (user.friends && user.friends.length > 0) {
+      for (const friendId of user.friends) {
+        const f = await Storage.getUserById(friendId);
+        if (f) resolvedFriends.push(f);
       }
     }
 
@@ -175,14 +180,12 @@ export const Profile = {
           ? 'badge-amber'
           : 'badge-rose';
 
-    // Calculate derived stats
     user.mySpillIds = user.mySpillIds || [];
     const mySpills = spills.filter(s => user.mySpillIds.includes(s.id));
     const totalReactionsReceived = mySpills.reduce((sum, s) => sum + Utils.totalReactions(s.reactions), 0);
 
-    // Badge logic
     user.badges = user.badges || [];
-    this._updateBadges(user, mySpills);
+    await this._updateBadges(user, mySpills);
 
     const allBadges = [
       { id: 'first_visit',   label: '👀 First Visit',    class: 'badge-purple',  desc: 'Joined Tea Spill' },
@@ -349,7 +352,7 @@ export const Profile = {
         <h2 class="section-title" style="font-size:var(--font-size-lg);margin-bottom:var(--space-lg)">☕ My Spills (${mySpills.length})</h2>
         <div class="feed-list" id="my-spills-list">
           ${mySpills.length > 0
-            ? mySpills.reverse().map(s => Feed._spillCard(s, { isOwner: true })).join('')
+            ? (await Promise.all(mySpills.reverse().map(async s => await Feed._spillCard(s, { isOwner: true })))).join('')
             : `<div class="empty-state">
                  <div class="empty-state-icon">👻</div>
                  <div class="empty-state-title">You're a ghost...</div>
@@ -359,7 +362,7 @@ export const Profile = {
         </div>
       </div>
 
-      <!-- Pending Friend Requests (only on own profile) -->
+      <!-- Pending Friend Requests -->
       ${isMe && pendingRequests.length > 0 ? `
       <div style="margin-bottom:var(--space-3xl)">
         <h2 class="section-title" style="font-size:var(--font-size-lg);margin-bottom:var(--space-lg)">📬 Friend Requests (${pendingRequests.length})</h2>
@@ -383,12 +386,10 @@ export const Profile = {
 
       <!-- Friends List -->
       <div style="margin-bottom:var(--space-3xl)">
-        <h2 class="section-title" style="font-size:var(--font-size-lg);margin-bottom:var(--space-lg)">👥 Friends (${user.friends ? user.friends.length : 0})</h2>
-        ${user.friends && user.friends.length > 0 ? `
+        <h2 class="section-title" style="font-size:var(--font-size-lg);margin-bottom:var(--space-lg)">👥 Friends (${resolvedFriends.length})</h2>
+        ${resolvedFriends.length > 0 ? `
         <div style="display:flex; flex-direction:column; gap:var(--space-sm)">
-          ${user.friends.map(friendId => {
-            const f = Storage.getUserById(friendId);
-            return f ? `
+          ${resolvedFriends.map(f => `
             <div class="friend-card" style="display:flex; align-items:center; gap:var(--space-md); padding:var(--space-md); background:var(--bg-card); border-radius:16px; border:1px solid var(--border-subtle); transition: transform 0.15s ease;">
               <div class="avatar-small" style="font-size:1.5rem; cursor:pointer;" onclick="App.navigate('profile','${f.id}')">${f.aliasEmoji || '👻'}</div>
               <div style="flex:1; min-width:0; cursor:pointer;" onclick="App.navigate('profile','${f.id}')">
@@ -396,14 +397,8 @@ export const Profile = {
                 <div style="font-size:var(--font-size-xs); color:var(--text-tertiary)">${Utils.escapeHtml(f.collegeName || 'Unknown College')}</div>
               </div>
               ${isMe ? `<button class="btn btn-ghost btn-sm" style="font-size:0.75rem; color:var(--text-tertiary); border-radius:20px;" onclick="event.stopPropagation(); Profile.showFriendSheet('${f.id}')">⋯</button>` : ''}
-            </div>` : `
-            <div class="friend-card" style="display:flex; align-items:center; gap:var(--space-md); padding:var(--space-md); background:var(--bg-card); border-radius:16px; border:1px solid var(--border-subtle); opacity:0.5;">
-              <div class="avatar-small" style="font-size:1.5rem;">👻</div>
-              <div style="flex:1; min-width:0;">
-                <div style="font-weight:600; color:var(--text-tertiary);">Loading...</div>
-              </div>
-            </div>`;
-          }).join('')}
+            </div>
+          `).join('')}
         </div>
         ` : `
         <div class="empty-state" style="padding: var(--space-xl);">
@@ -426,10 +421,10 @@ export const Profile = {
         <h2 class="section-title" style="font-size:var(--font-size-lg);margin-bottom:var(--space-lg)">🔖 Saved Spills (${user.savedSpills?.length || 0})</h2>
         <div class="feed-list" id="saved-spills-list">
           ${user.savedSpills && user.savedSpills.length > 0
-            ? user.savedSpills.map(id => {
+            ? (await Promise.all(user.savedSpills.map(async id => {
                 const spill = spills.find(s => s.id === id);
-                return spill ? Feed._spillCard(spill) : '';
-              }).join('')
+                return spill ? await Feed._spillCard(spill) : '';
+              }))).join('')
             : `<div class="empty-state">
                  <div class="empty-state-icon">📌</div>
                  <div class="empty-state-title">No saved spills yet</div>
@@ -450,13 +445,12 @@ export const Profile = {
       ` : ''}
     `;
 
-    // Bind saved spill cards
     document.querySelectorAll('#saved-spills-list .spill-card').forEach(card => {
       card.addEventListener('click', () => App.navigate('reader', card.dataset.spillId));
     });
   },
 
-  _updateBadges(user, mySpills) {
+  async _updateBadges(user, mySpills) {
     let changed = false;
     const add = (id) => {
       if (!user.badges.includes(id)) { user.badges.push(id); changed = true; }
@@ -467,14 +461,12 @@ export const Profile = {
     if (user.spills >= 20)                  add('ghost_mode');
     if ((user.joinedGroups?.length || 0) >= 3) add('social');
 
-    // Hot spiller: at least one spill with 500+ reactions
     if (mySpills.some(s => Utils.totalReactions(s.reactions) >= 500)) add('hot_spiller');
 
-    if (changed) Storage.saveUser(user);
+    if (changed) await Storage.saveUser(user);
   },
 
   _renderAwards(spills) {
-    // Top spill
     const sorted = [...spills].sort((a, b) => Utils.totalReactions(b.reactions) - Utils.totalReactions(a.reactions));
     const top = sorted[0];
     const categories = {};
@@ -518,12 +510,9 @@ export const Profile = {
 
   clearData() {
     if (confirm('Are you sure? This will delete ALL your spills, reactions, and profile data. You will be signed out.')) {
-      // Clear everything local first
       localStorage.clear();
       sessionStorage.clear();
       Utils.toast('🗑️ All data cleared! Signing out...', 'info');
-      // Delegate to API.signOut which revokes the cloud session,
-      // clears WebView cookies, and redirects to the login screen.
       setTimeout(() => {
         if (window.API && typeof API.signOut === 'function') {
           API.signOut();
@@ -534,37 +523,34 @@ export const Profile = {
     }
   },
 
-  deleteSpill(spillId) {
+  async deleteSpill(spillId) {
     if (!confirm('Are you sure you want to delete this spill?')) return;
-    const spills = Storage.getSpills();
+    const spills = await Storage.getSpills();
     const newSpills = spills.filter(s => s.id !== spillId);
-    Storage.saveSpills(newSpills);
+    await Storage.saveSpills(newSpills);
 
-    const user = Storage.getUser();
+    const user = await Storage.getUser();
     if (user.mySpillIds) {
       user.mySpillIds = user.mySpillIds.filter(id => id !== spillId);
-      Storage.saveUser(user);
+      await Storage.saveUser(user);
     }
   },
 
-  blockUser(userId) {
+  async blockUser(userId) {
     if (!confirm('Are you sure you want to block this user? You will not see their posts and they will be removed from your friends.')) return;
-    // Auto-unfriend before blocking
-    const currentUser = Storage.getUser();
+    const currentUser = await Storage.getUser();
     if (currentUser.friends && currentUser.friends.includes(userId)) {
-      Storage.removeFriend(currentUser.id, userId);
+      await Storage.removeFriend(currentUser.id, userId);
     }
-    Storage.blockUser(userId);
+    await Storage.blockUser(userId);
     Utils.toast('User blocked.', 'success');
     App.navigate('feed');
   },
 
   showFriendSheet(userId) {
-    // Update the bottom sheet buttons to target this specific user
     const sheet = document.getElementById('friend-action-sheet');
     if (sheet) {
       sheet.classList.remove('hidden');
-      // Small delay for CSS animation
       requestAnimationFrame(() => sheet.classList.add('visible'));
     }
   },
@@ -581,12 +567,12 @@ export const Profile = {
     if (window.API && API.isLive) {
       await API.deleteFriendship(toId);
     }
-    const user = Storage.getUserById(fromId);
+    const user = await Storage.getUserById(fromId);
     if (user) {
       user.friendRequestsSent = (user.friendRequestsSent || []).filter(id => id !== toId);
-      Storage.saveUserById(user);
+      await Storage.saveUserById(user);
     }
     Utils.toast('Request cancelled.', 'info');
-    Profile.render(toId);
+    this.render(toId);
   }
 };

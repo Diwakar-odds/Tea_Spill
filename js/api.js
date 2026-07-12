@@ -118,7 +118,7 @@ export const API = {
       <div class="onboarding-card" style="text-align:center; padding: 40px 30px;">
         <div style="font-size:3rem;margin-bottom:12px">☕</div>
         <h1 style="font-size:1.4rem;font-weight:900;margin-bottom:10px;background:var(--gradient-primary);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">Join the Tea Spill</h1>
-        <p style="color:var(--text-tertiary);font-size:0.9rem;margin-bottom:20px;">Use your student email to sign in or register.</p>
+        <p style="color:var(--text-tertiary);font-size:0.9rem;margin-bottom:20px;">Use your student email to sign in or register.<br><span style="color:var(--primary);font-size:0.8rem;font-weight:600;">(Use an .edu or .edu.in email for instant access!)</span></p>
         
         <form id="email-auth-form" style="display:flex; flex-direction:column; gap:12px; text-align:left;">
           <input type="email" id="auth-email" placeholder="Student Email" required style="padding:10px; border-radius:10px; border:1px solid var(--border-default); background:var(--bg-input); color:white;" />
@@ -301,6 +301,45 @@ export const API = {
     return data || [];
   },
 
+  async getUnreadNotificationCount() {
+    if (!this.isLive || !this.client) return 0;
+    const authId = await this.getCurrentUserId();
+    if (!authId) return 0;
+
+    const { count, error } = await this.client
+      .from('notifications')
+      .select('*', { count: 'exact', head: true })
+      .eq('user_id', authId)
+      .eq('read', false);
+
+    if (error) {
+      console.error('[API] Failed to fetch unread notification count:', error);
+      return 0;
+    }
+    return count || 0;
+  },
+
+  async pushNotification(targetUserId, type, referenceId, title, body) {
+    if (!this.isLive || !this.client) return;
+    const actorId = await this.getCurrentUserId();
+    if (!actorId) return;
+    if (targetUserId === actorId) return; // Don't notify yourself
+
+    try {
+      await this.client.from('notifications').insert({
+        user_id: targetUserId,
+        actor_id: actorId,
+        type,
+        reference_id: referenceId,
+        title,
+        body,
+        read: false
+      });
+    } catch (e) {
+      console.error('[API] Failed to push notification:', e);
+    }
+  },
+
   async registerPushToken(token) {
     if (!this.isLive || !this.client) return;
     const userId = await this.getCurrentUserId();
@@ -454,6 +493,14 @@ export const API = {
 
     const username = this._buildDefaultUsername();
 
+    let isEdu = false;
+    if (this.session && this.session.user && this.session.user.email) {
+      const email = String(this.session.user.email).toLowerCase();
+      if (email.endsWith('.edu') || email.endsWith('.edu.in')) {
+        isEdu = true;
+      }
+    }
+
     const { data: created, error: createError } = await this.client
       .from('users')
       .insert([
@@ -461,7 +508,7 @@ export const API = {
           auth_id: authId,
           username,
           tea_points: 0,
-          verification_status: 'unverified'
+          verification_status: isEdu ? 'verified' : 'unverified'
         }
       ])
       .select(cols)
@@ -892,6 +939,20 @@ export const API = {
 
     const persistedUsername = this._buildDefaultUsername();
 
+    // Check email for auto-verification
+    let assignedStatus = 'pending';
+    try {
+      const { data: userData } = await this.client.auth.getUser();
+      if (userData && userData.user && userData.user.email) {
+        const email = userData.user.email.toLowerCase();
+        if (email.endsWith('.edu') || email.endsWith('.edu.in')) {
+          assignedStatus = 'verified';
+        }
+      }
+    } catch (e) {
+      console.warn('Could not auto-verify email', e);
+    }
+
     let result;
     if (existingUser) {
       if (existingUser.verification_status !== 'unverified') {
@@ -909,7 +970,7 @@ export const API = {
           college_name: collegeName,
           department,
           section,
-          verification_status: 'pending'
+          verification_status: assignedStatus
         })
         .eq('auth_id', userId);
     } else {
@@ -924,7 +985,7 @@ export const API = {
           college_name: collegeName,
           department,
           section,
-          verification_status: 'pending'
+          verification_status: assignedStatus
         }
       ]);
     }
@@ -932,14 +993,15 @@ export const API = {
     if (result.error) {
       if (result.error.code === '23505') {
         console.warn('[API Auth] Profile already exists, ignoring duplicate insert.');
-        return true;
+        return 'pending'; // Cannot be sure if instant verify was valid on existing
       }
       console.error('[API Auth] Failed to submit verification:', result.error);
       alert('Database Update Error: ' + result.error.message);
       return false;
     }
 
-    return true;
+    localStorage.setItem('teaspill_verification', assignedStatus);
+    return assignedStatus;
   },
 
   async uploadCollegeId(file) {
@@ -1107,6 +1169,8 @@ export const API = {
       const authId = await this.getCurrentUserId();
       if (!authId) return false;
 
+      const { data: spillData } = await this.client.from('spills').select('user_id, title').eq('id', spillId).single();
+
       const { error } = await this.client.from('comments').insert([
         {
           auth_id: authId,
@@ -1117,6 +1181,11 @@ export const API = {
         }
       ]);
       if (error) throw error;
+
+      if (spillData && spillData.user_id && spillData.user_id !== authId) {
+        await this.pushNotification(spillData.user_id, 'comment', spillId, spillData.title, body);
+      }
+
       return true;
     } catch (err) {
       if (err.code === '23503') {
@@ -1140,6 +1209,13 @@ export const API = {
         p_reaction: reactionId || null
       });
       if (error) throw error;
+
+      if (reactionId && reactionId !== previousReactionId) {
+        const { data: spillData } = await this.client.from('spills').select('user_id, title').eq('id', spillId).single();
+        if (spillData && spillData.user_id && spillData.user_id !== authId) {
+          await this.pushNotification(spillData.user_id, 'like', spillId, spillData.title, `Reacted with ${reactionId}`);
+        }
+      }
 
       const row = Array.isArray(data) ? data[0] : data;
       return { ok: true, reactions: row && row.reactions ? row.reactions : null };

@@ -1,4 +1,6 @@
-window.Chat = {
+import { REACTION_GIFS } from './data.js';
+
+export const Chat = {
   activeChatId: null,
   activeUserId: null,
   _typingTimer: null,
@@ -284,14 +286,12 @@ window.Chat = {
 
     page.innerHTML = html;
 
-    import('./data.js').then(module => {
-       const gifContainer = document.getElementById('chat-gif-picker');
-       if (gifContainer) {
-          gifContainer.innerHTML = module.REACTION_GIFS.map(url => `
-            <img src="${url}" style="height:60px; border-radius:8px; cursor:pointer; display:inline-block; margin-right:8px;" onclick="document.getElementById('chat-input').value += ' ${url} '; document.getElementById('chat-gif-picker').style.display='none'; document.getElementById('chat-input').focus();">
-          `).join('');
-       }
-    });
+    const gifContainer = document.getElementById('chat-gif-picker');
+    if (gifContainer) {
+      gifContainer.innerHTML = REACTION_GIFS.map(url => `
+        <img src="${url}" style="height:60px; border-radius:8px; cursor:pointer; display:inline-block; margin-right:8px;" onclick="document.getElementById('chat-input').value += ' ${url} '; document.getElementById('chat-gif-picker').style.display='none'; document.getElementById('chat-input').focus();">
+      `).join('');
+    }
 
     const input = document.getElementById('chat-input');
     if (input) {

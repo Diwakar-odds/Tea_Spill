@@ -6,6 +6,13 @@
   <title>Tea Spill ☕ — India's Campus Gossip Platform</title>
   <meta name="description" content="Anonymously spill and read the hottest campus gossip from colleges across India. Tea Spill — where every sip counts." />
   <meta name="keywords" content="tea spill, college gossip, anonymous, campus stories, India" />
+  
+  <!-- Open Graph -->
+  <meta property="og:title" content="Tea Spill ☕ — India's Campus Gossip Platform" />
+  <meta property="og:description" content="Anonymously spill and read the hottest tea from 350+ Indian colleges." />
+  <meta property="og:type" content="website" />
+  <meta property="og:image" content="/assets/spill-wise-logo.png-DriutUdh.png" />
+
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://spill-wise.netlify.app https://cdn.jsdelivr.net; frame-src 'self'; worker-src blob: 'self';" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -16,9 +23,9 @@
 
   <!-- Theme Manager (Must run here to prevent flashes) -->
 
-  <script type="module" crossorigin src="/assets/app-CNS2IYx6.js"></script>
-  <link rel="modulepreload" crossorigin href="/assets/main-CQ53PueM.js">
-  <link rel="stylesheet" crossorigin href="/assets/app-BS4B2pVZ.css">
+  <script type="module" crossorigin src="/assets/app-SGJlwZ3G.js"></script>
+  <link rel="modulepreload" crossorigin href="/assets/main-Wh9xX1JF.js">
+  <link rel="stylesheet" crossorigin href="/assets/app-BqDk7vfJ.css">
 </head>
 <body>
   <!-- ═══════════ SPLASH / LOADING ═══════════ -->
@@ -82,6 +89,7 @@
           <label for="onboarding-id-file" style="display:block;font-size:0.85rem;font-weight:600;color:var(--text-secondary);margin-bottom:10px">Upload College/School ID</label>
           <input type="file" id="onboarding-id-file" accept="image/*" style="width:100%;padding:10px;background:var(--bg-input);border:1px solid var(--border-default);border-radius:var(--radius-md);color:var(--text-primary);font-size:0.9rem" required />
           <p style="color:var(--text-muted);font-size:0.75rem;margin-top:6px;">Your ID is stored securely, used only for verification review, and access is restricted to admins.</p>
+          <p style="color:var(--sky);font-size:0.75rem;margin-top:6px;font-weight:600;">✨ Tip: If you signed up with a .edu or .edu.in email, you'll be verified instantly!</p>
         </div>
 
         <button id="onboarding-submit-verification" class="btn btn-primary btn-glow" style="width:100%;padding:14px 0;font-size:1rem" disabled>
@@ -120,7 +128,7 @@
         <span class="nav-icon">📢</span><span class="nav-label">Channels</span>
       </a></li>
       <li><a href="#" data-navigate="notifications" class="nav-link" id="nav-notifications">
-        <span class="nav-icon">🔔</span><span class="nav-label">Activity</span>
+        <span class="nav-icon" style="position:relative;">🔔<span class="unread-badge hidden" id="sidebar-unread-badge" style="top:-2px;right:-2px;border-color:var(--bg-elevated);"></span></span><span class="nav-label">Activity</span>
       </a></li>
       <li><a href="#" data-navigate="chat-inbox" class="nav-link" id="nav-chat-inbox">
         <span class="nav-icon">💬</span><span class="nav-label">Messages</span>
@@ -156,7 +164,7 @@
         <span class="logo-text">Tea Spill</span>
       </div>
       <div style="display:flex; gap:var(--space-xs);">
-        <button class="topbar-action" data-navigate="notifications" aria-label="Activity" style="font-size:1.2rem;">🔔</button>
+        <button class="topbar-action" data-navigate="notifications" aria-label="Activity" style="font-size:1.2rem; position:relative;">🔔<span class="unread-badge hidden" id="topbar-unread-badge" style="border-color:var(--bg-body);"></span></button>
         <button class="topbar-action" id="btn-profile-topbar" data-navigate="profile" aria-label="Profile">👤</button>
       </div>
     </header>
@@ -261,6 +269,26 @@
       <span class="bnav-label">Chat</span>
     </a>
   </nav>
+
+  <!-- ═══════════ SHARE BOTTOM SHEET ═══════════ -->
+  <div id="share-bottom-sheet" class="bottom-sheet-overlay" style="display:none; z-index:90;">
+    <div class="bottom-sheet" style="padding-bottom:calc(env(safe-area-inset-bottom, 0px) + var(--space-xl));">
+      <div class="bottom-sheet-drag"></div>
+      <h3 style="margin-bottom:var(--space-md); text-align:center; font-size:1.1rem;">Send to...</h3>
+      
+      <!-- List of friends to send to -->
+      <div id="share-friends-list" style="max-height: 50vh; overflow-y:auto; display:flex; flex-direction:column; gap:var(--space-sm);">
+        <!-- Injected via JS -->
+      </div>
+      
+      <!-- Standard share options -->
+      <div style="display:flex; gap:var(--space-sm); margin-top:var(--space-lg); padding-top:var(--space-md); border-top:1px solid var(--border-subtle); justify-content:center;">
+        <button id="btn-share-system" class="btn btn-ghost" style="flex:1;"><span style="font-size:1.5rem; display:block; margin-bottom:4px;">🔗</span> Copy Link</button>
+      </div>
+
+      <button class="btn btn-ghost" style="width:100%; margin-top:var(--space-md);" onclick="document.getElementById('share-bottom-sheet').style.display='none'">Cancel</button>
+    </div>
+  </div>
 
   <!-- ═══════════ TOAST ═══════════ -->
   <div id="toast-container" class="toast-container"></div>

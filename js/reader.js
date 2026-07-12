@@ -20,13 +20,12 @@ export const Reader = {
       this.moreMenuOpen = false;
     }
     this.currentSpillId = spillId;
-    const spills = Storage.getSpills();
+    const spills = await Storage.getSpills();
     let spill = spills.find(s => s.id === spillId);
     
     if (!spill && window.API && API.isLive) {
       const { data, error } = await API.client.from('spills').select('*').eq('spill_id', spillId).maybeSingle();
       if (data && !error) {
-        // Map Supabase columns to local camelCase structure
         spill = {
           id: data.spill_id,
           userId: data.user_id,
@@ -44,9 +43,8 @@ export const Reader = {
           reactions: data.reactions || {},
           timeAgo: Utils.timeAgo(data.created_at)
         };
-        // Add it to local storage to satisfy other local lookups like Feed.react and shareCard
         spills.push(spill);
-        Storage.saveSpills(spills);
+        await Storage.saveSpills(spills);
       }
     }
 
@@ -57,7 +55,6 @@ export const Reader = {
 
     let cloudComments = [];
     if (this._useLocalCommentsOnce) {
-      // Use local comments for instant display after posting
       cloudComments = spill.comments || [];
     } else if (window.API && API.isLive) {
       cloudComments = await API.fetchComments(spillId);
@@ -65,7 +62,7 @@ export const Reader = {
       cloudComments = spill.comments || [];
     }
 
-    const user = Storage.getUser();
+    const user = await Storage.getUser();
     const blocked = user.blockedUsers || [];
     cloudComments = cloudComments.filter(c => !blocked.includes(c.authorId) && !blocked.includes(c.auth_id));
 
@@ -175,7 +172,7 @@ export const Reader = {
             <button onclick="Reader.toggleSaveFromMenu(event)">${isSaved ? 'Remove Bookmark' : 'Bookmark Post'}</button>
             <button onclick="Reader.shareCardFromMenu(event)">Share Post</button>
             <button onclick="Reader.openReportFromMenu(event)" ${isReported ? 'disabled' : ''}>${isReported ? 'Reported' : 'Report Post'}</button>
-            ${spill.authorId && spill.authorId !== Storage.getUser().id ? `<button style="color:var(--rose);" onclick="Reader.blockSpillAuthor(event, '${spill.authorId}')">Block User</button>` : ''}
+            ${spill.authorId && spill.authorId !== user.id ? `<button style="color:var(--rose);" onclick="Reader.blockSpillAuthor(event, '${spill.authorId}')">Block User</button>` : ''}
           </div>
         </div>
 
@@ -188,12 +185,7 @@ export const Reader = {
             <button class="btn btn-primary btn-sm" onclick="Reader.addComment()" style="align-self:flex-end" ${canInteract ? '' : 'disabled'}>Send</button>
           </div>
 
-          <div id="comments-list">
-            ${cloudComments.map(c => {
-               if (!c.id) c.id = Utils.uid();
-               return Reader._renderComment(c);
-            }).join('')}
-          </div>
+          <div id="comments-list"></div>
         </div>
       </div>
 
@@ -217,7 +209,6 @@ export const Reader = {
         <div style="background:var(--bg-modal);border:1px solid var(--border-default);border-radius:var(--radius-xl);padding:var(--space-2xl);max-width:440px;width:100%">
           <h3 style="margin-bottom:var(--space-lg)">📤 Share this spill</h3>
           
-          <!-- Friends List (Populated via JS) -->
           <div id="share-friends-list" style="display:flex; overflow-x:auto; gap:var(--space-md); padding-bottom:var(--space-md); margin-bottom:var(--space-lg); border-bottom:1px solid var(--border-subtle)">
           </div>
 
@@ -229,6 +220,22 @@ export const Reader = {
         </div>
       </div>
     `;
+
+    // Render comments safely with fragments
+    const commentsList = document.getElementById('comments-list');
+    if (commentsList && cloudComments.length > 0) {
+      const fragment = document.createDocumentFragment();
+      for (const c of cloudComments) {
+        if (!c.id) c.id = Utils.uid();
+        const html = await this._renderComment(c, user);
+        const tempDiv = document.createElement('div');
+        tempDiv.innerHTML = html;
+        while (tempDiv.firstChild) {
+          fragment.appendChild(tempDiv.firstChild);
+        }
+      }
+      commentsList.appendChild(fragment);
+    }
 
     this._bindOutsideDismiss();
     this._syncActionUi();
@@ -274,7 +281,8 @@ export const Reader = {
       return;
     }
 
-    const current = Feed._getMyReactionId(this.currentSpillId, Storage.getUser());
+    const user = await Storage.getUser();
+    const current = Feed._getMyReactionId(this.currentSpillId, user);
     const next = current ? null : 'sip';
     await this.react(next);
   },
@@ -291,26 +299,29 @@ export const Reader = {
     this._syncActionUi();
   },
 
-  toggleSaveFromMenu(event) {
+  async toggleSaveFromMenu(event) {
     event.stopPropagation();
-    this.toggleSave();
+    await this.toggleSave();
     this.moreMenuOpen = false;
     this._syncActionUi();
   },
 
-  blockSpillAuthor(event, authorId) {
+  async blockSpillAuthor(event, authorId) {
     event.stopPropagation();
     this.moreMenuOpen = false;
-    Storage.blockUser(authorId);
+    await Storage.blockUser(authorId);
     Utils.toast('User blocked. Their posts will be hidden.', 'success');
-    App.goBack(); // Navigating back since we don't want to see this anymore
+    App.goBack(); 
   },
 
   shareCardFromMenu(event) {
-    event.stopPropagation();
+    if (event) event.stopPropagation();
     this.moreMenuOpen = false;
     this._syncActionUi();
-    this.shareCard();
+    
+    if (typeof Feed !== 'undefined') {
+      Feed.shareSpill(event || window.event, this.currentSpillId);
+    }
   },
 
   openReportFromMenu(event) {
@@ -375,8 +386,8 @@ export const Reader = {
 
   _replyToId: null,
 
-  _renderComment(c, depth = 0) {
-    const isLiked = c.likedBy && c.likedBy.includes(Storage.getUser().id || 'local');
+  async _renderComment(c, user, depth = 0) {
+    const isLiked = c.likedBy && c.likedBy.includes(user.id || 'local');
     const likeCount = c.likes || 0;
     const margin = depth > 0 ? `margin-left: ${depth * 24}px; border-left: 2px solid var(--border-subtle); padding-left: 12px; margin-top: 8px;` : '';
     
@@ -409,16 +420,16 @@ export const Reader = {
     `;
 
     if (c.replies && c.replies.length > 0) {
-      c.replies.forEach(r => {
-        html += this._renderComment(r, depth + 1);
-      });
+      for (const r of c.replies) {
+        html += await this._renderComment(r, user, depth + 1);
+      }
     }
 
     return html;
   },
 
-  likeComment(commentId) {
-    const spills = Storage.getSpills();
+  async likeComment(commentId) {
+    const spills = await Storage.getSpills();
     const spill = spills.find(s => s.id === this.currentSpillId);
     if (!spill || !spill.comments) return;
 
@@ -437,7 +448,8 @@ export const Reader = {
     targetComment = findComment(spill.comments);
     if (!targetComment) return;
 
-    const userId = Storage.getUser().id || 'local';
+    const user = await Storage.getUser();
+    const userId = user.id || 'local';
     if (!targetComment.likedBy) targetComment.likedBy = [];
     
     const idx = targetComment.likedBy.indexOf(userId);
@@ -449,14 +461,13 @@ export const Reader = {
       targetComment.likes = (targetComment.likes || 0) + 1;
     }
 
-    Storage.saveSpills(spills);
-    this.render(this.currentSpillId);
+    await Storage.saveSpills(spills);
+    await this.render(this.currentSpillId);
   },
 
-  doubleTapComment(event, commentId) {
+  async doubleTapComment(event, commentId) {
     event.stopPropagation();
     
-    // Create floating heart
     const heart = document.createElement('div');
     heart.className = 'floating-tea';
     heart.textContent = '❤️';
@@ -464,12 +475,13 @@ export const Reader = {
     heart.style.top = `${event.clientY}px`;
     document.body.appendChild(heart);
     
-    // Play subtle sound if we had one
     if (navigator.vibrate) navigator.vibrate(50);
     
-    setTimeout(() => heart.remove(), 1000);
+    heart.addEventListener('animationend', () => {
+      if (heart.parentNode) heart.remove();
+    });
 
-    const spills = Storage.getSpills();
+    const spills = await Storage.getSpills();
     const spill = spills.find(s => s.id === this.currentSpillId);
     if (!spill || !spill.comments) return;
 
@@ -488,14 +500,15 @@ export const Reader = {
     targetComment = findComment(spill.comments);
     if (!targetComment) return;
 
-    const userId = Storage.getUser().id || 'local';
+    const user = await Storage.getUser();
+    const userId = user.id || 'local';
     if (!targetComment.likedBy) targetComment.likedBy = [];
     
     if (!targetComment.likedBy.includes(userId)) {
       targetComment.likedBy.push(userId);
       targetComment.likes = (targetComment.likes || 0) + 1;
-      Storage.saveSpills(spills);
-      this.render(this.currentSpillId);
+      await Storage.saveSpills(spills);
+      await this.render(this.currentSpillId);
     }
   },
 
@@ -515,10 +528,9 @@ export const Reader = {
     const body = input.value.trim();
     if (!body) return;
 
-    const user = Storage.getUser();
+    const user = await Storage.getUser();
     input.value = '';
 
-    // Post to cloud in background (don't block UI)
     if (window.API && API.isLive) {
       input.disabled = true;
       API.postComment(this.currentSpillId, body, user.alias, user.aliasEmoji)
@@ -530,8 +542,7 @@ export const Reader = {
         .finally(() => { input.disabled = false; });
     }
 
-    // Always append locally for instant UI update
-    const spills = Storage.getSpills();
+    const spills = await Storage.getSpills();
     const spill = spills.find(s => s.id === this.currentSpillId);
     if (!spill.comments) spill.comments = [];
     
@@ -556,35 +567,33 @@ export const Reader = {
     } else {
       spill.comments.push(newComment);
     }
-    Storage.saveSpills(spills);
+    await Storage.saveSpills(spills);
     this._replyToId = null;
 
     user.teaPoints += 2;
-    Storage.saveUser(user);
+    await Storage.saveUser(user);
 
-    const spillObj = Storage.getSpills().find(s => s.id === this.currentSpillId);
+    const spillObj = spills.find(s => s.id === this.currentSpillId);
     if (spillObj && typeof Notifications !== 'undefined') {
       Notifications.addNotification('comment', this.currentSpillId, spillObj.title, user.alias);
     }
 
     Utils.toast('💬 Comment posted!', 'success');
 
-    // Use local comments for the immediate re-render (skip cloud fetch)
     this._useLocalCommentsOnce = true;
-    this.render(this.currentSpillId);
+    await this.render(this.currentSpillId);
 
-    // Schedule a background refresh from cloud after 2s to sync
     const spillId = this.currentSpillId;
-    setTimeout(() => {
+    setTimeout(async () => {
       if (this.currentSpillId === spillId) {
         this._useLocalCommentsOnce = false;
-        this.render(spillId);
+        await this.render(spillId);
       }
     }, 2000);
   },
 
-  toggleSave() {
-    const user = Storage.getUser();
+  async toggleSave() {
+    const user = await Storage.getUser();
     if (!Array.isArray(user.savedSpills)) user.savedSpills = [];
     const idx = user.savedSpills.indexOf(this.currentSpillId);
     if (idx > -1) {
@@ -595,8 +604,8 @@ export const Reader = {
       user.teaPoints += 1;
       Utils.toast('🔖 Saved!', 'success');
     }
-    Storage.saveUser(user);
-    this.render(this.currentSpillId);
+    await Storage.saveUser(user);
+    await this.render(this.currentSpillId);
   },
 
   /* ─── Report ─── */
@@ -617,7 +626,7 @@ export const Reader = {
     if (window.API && API.isLive) {
       submitted = await API.submitReport(this.currentSpillId, reason);
     } else {
-      Storage.addReport({
+      await Storage.addReport({
         spillId: this.currentSpillId,
         reason,
         timestamp: new Date().toISOString()
@@ -630,29 +639,19 @@ export const Reader = {
       return;
     }
 
-    const user = Storage.getUser();
+    const user = await Storage.getUser();
     if (!user.reportedSpills) user.reportedSpills = [];
     if (!user.reportedSpills.includes(this.currentSpillId)) {
       user.reportedSpills.push(this.currentSpillId);
     }
-    Storage.saveUser(user);
+    await Storage.saveUser(user);
 
     this.closeReport();
     Utils.toast('🚩 Report submitted. Thank you for keeping Tea Spill safe.', 'success');
-    this.render(this.currentSpillId);
+    await this.render(this.currentSpillId);
   },
 
   /* ─── Share Card ─── */
-
-  shareCardFromMenu(event) {
-    if (event) event.stopPropagation();
-    this.moreMenuOpen = false;
-    this._syncActionUi();
-    
-    if (typeof Feed !== 'undefined') {
-      Feed.shareSpill(event || window.event, this.currentSpillId);
-    }
-  },
 
   closeShare() {
     document.getElementById('share-modal').classList.add('hidden');

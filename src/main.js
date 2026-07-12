@@ -14,7 +14,7 @@ import { Spill } from '../js/spill.js';
 import { College } from '../js/college.js';
 import { Notifications } from '../js/notifications.js';
 
-import '../js/chat.js';
+import { Chat } from '../js/chat.js';
 window.Chat = Chat;
 
 import { MOCK_PAGES, MOCK_GROUPS, MOCK_CHANNELS, CATEGORIES, DAILY_CHALLENGES, DEPARTMENTS, INDIAN_STATES, REACTIONS } from '../js/data.js';

@@ -6,7 +6,7 @@
 
 'use strict';
 
-import { CATEGORIES } from './data.js';
+import { CATEGORIES, REACTION_GIFS } from './data.js';
 
 const SPILL_TEMPLATES = [
   {
@@ -88,13 +88,11 @@ export const Spill = {
   },
 
   _populateGifs() {
-    import('./data.js').then(module => {
-      const container = document.querySelector('#gif-picker-container > div:nth-child(2)');
-      if (!container) return;
-      container.innerHTML = module.REACTION_GIFS.map(url => `
-        <img src="${url}" class="mock-gif" style="height: 80px; border-radius: 4px; cursor: pointer;" onclick="Spill.selectGif('${url}')" />
-      `).join('');
-    });
+    const container = document.querySelector('#gif-picker-container > div:nth-child(2)');
+    if (!container) return;
+    container.innerHTML = REACTION_GIFS.map(url => `
+      <img src="${url}" class="mock-gif" style="height: 80px; border-radius: 4px; cursor: pointer;" onclick="Spill.selectGif('${url}')" />
+    `).join('');
   },
 
   _bindEvents() {
@@ -405,7 +403,7 @@ export const Spill = {
         mediaUrls.push(gifInput.value);
       }
 
-      const user = Storage.getUser();
+      const user = await Storage.getUser();
       const spill = {
         id: Utils.uid(),
         userId: (window.App && App.session && App.session.user) ? App.session.user.id : null,
@@ -447,7 +445,7 @@ export const Spill = {
       if (user.spills === 1 && !user.badges.includes('first_spill')) {
         user.badges.push('first_spill');
       }
-      Storage.saveUser(user);
+      await Storage.saveUser(user);
 
       this.close();
       Utils.toast('☕ Tea has been spilled!', 'success');

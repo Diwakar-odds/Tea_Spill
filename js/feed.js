@@ -19,7 +19,7 @@ export const Feed = {
   _longPressSpillId: null,
   _globalDismissBound: false,
 
-  render() {
+  async render() {
     this.limit = 50;
     const page = document.getElementById('page-feed');
     const challenge = Utils.dailyChallenge();
@@ -59,7 +59,7 @@ export const Feed = {
 
     this._initialLoadComplete = false;
     this._bindTabs();
-    this._renderSpills();
+    await this._renderSpills();
     this._bindPullToRefresh(page);
   },
 
@@ -67,7 +67,6 @@ export const Feed = {
     if (this._ptrBound) return;
     this._ptrBound = true;
 
-    // Add ptr container if not exists
     if (!document.getElementById('ptr-feed')) {
       const ptr = document.createElement('div');
       ptr.id = 'ptr-feed';
@@ -93,7 +92,6 @@ export const Feed = {
       const pullDist = currentY - startY;
       
       if (pullDist > 0 && window.scrollY === 0) {
-        // Prevent default only if we are actually pulling down
         if (e.cancelable) e.preventDefault();
         const ptr = document.getElementById('ptr-feed');
         if (pullDist > 60) {
@@ -109,29 +107,25 @@ export const Feed = {
       isPulling = false;
       const ptr = document.getElementById('ptr-feed');
       if (ptr && ptr.classList.contains('active')) {
-        // Trigger refresh
         this._initialLoadComplete = false;
-        setTimeout(() => {
-          this._renderSpills();
+        setTimeout(async () => {
+          await this._renderSpills();
           ptr.classList.remove('active');
         }, 600);
       }
     });
   },
 
-  _renderSpills() {
+  async _renderSpills() {
     const list = document.getElementById('feed-list');
     if (!list) return;
 
-    let spills = Storage.getSpills();
-    const user = Storage.getUser();
+    let spills = await Storage.getSpills();
+    const user = await Storage.getUser();
     const blocked = user.blockedUsers || [];
 
-    // Apply filters
     spills = Utils.filterByCategory(spills, this.currentCategory);
     spills = Utils.sortSpills(spills, this.currentSort);
-    
-    // Filter out blocked users
     spills = spills.filter(s => !blocked.includes(s.authorId));
 
     const spillsToRender = spills.slice(0, this.limit || 50);
@@ -147,7 +141,6 @@ export const Feed = {
       return;
     }
 
-    // Show skeletons first
     if (!this._initialLoadComplete) {
       list.innerHTML = `
         <div style="display:flex; flex-direction:column; gap:var(--space-md); margin-bottom:var(--space-md)">
@@ -156,22 +149,34 @@ export const Feed = {
           <div class="skeleton" style="height:150px; width:100%"></div>
         </div>
       `;
-      setTimeout(() => {
+      setTimeout(async () => {
         this._initialLoadComplete = true;
-        this._renderSpills();
-      }, 400); // 400ms skeleton
+        await this._renderSpills();
+      }, 400);
       return;
     }
 
-    let html = spillsToRender.map(spill => this._spillCard(spill)).join('');
+    // Refactored to use DocumentFragment to fix O(N^2) innerHTML performance issue
+    const fragment = document.createDocumentFragment();
+    for (const spill of spillsToRender) {
+      const html = await this._spillCard(spill);
+      const tempDiv = document.createElement('div');
+      tempDiv.innerHTML = html;
+      while (tempDiv.firstChild) {
+        fragment.appendChild(tempDiv.firstChild);
+      }
+    }
+
+    list.innerHTML = '';
+    list.appendChild(fragment);
+
     if (spills.length > (this.limit || 50)) {
-      html += `
+      list.insertAdjacentHTML('beforeend', `
         <div id="feed-load-more" style="text-align: center; padding: var(--space-xl) 0; color: var(--text-muted);">
           Loading more tea... ☕
         </div>
-      `;
+      `);
     }
-    list.innerHTML = html;
 
     const loadMoreEl = document.getElementById('feed-load-more');
     if (loadMoreEl) {
@@ -186,22 +191,22 @@ export const Feed = {
     this._bindCards();
   },
 
-  loadMore() {
+  async loadMore() {
     this.limit = (this.limit || 50) + 50;
-    this._renderSpills();
+    
+    // Trigger infinite scroll background sync to keep data flowing seamlessly
+    if (window.API && API.isLive) {
+       await Storage.syncSpillsFromCloud(this.limit - 50, 50);
+    }
+
+    await this._renderSpills();
   },
 
-  /**
-   * Render a spill card. Used by Feed and other modules.
-   * @param {Object} spill
-   * @param {Object} options
-   * @returns {string} HTML
-   */
-  _spillCard(spill, options = {}) {
+  async _spillCard(spill, options = {}) {
     const college = Utils.getCollege(spill.collegeId);
     const category = Utils.getCategory(spill.category);
     const temp = Utils.teaTemperature(spill.reactions);
-    const user = Storage.getUser();
+    const user = await Storage.getUser();
     const currentReactionId = this._getMyReactionId(spill.id, user);
     const currentReaction = this._getReactionMeta(currentReactionId);
     const isSaved = Array.isArray(user.savedSpills) && user.savedSpills.includes(spill.id);
@@ -286,6 +291,14 @@ export const Feed = {
               <button class="post-action-btn" onclick="Feed.toggleSaveSpill(event, '${spill.id}')" aria-label="Save">
                 <span class="post-action-icon" style="font-size: 1.4rem;">${isSaved ? '🔖' : '📑'}</span>
               </button>
+              <button class="post-action-btn" onclick="Feed.reportSpill(event, '${spill.id}')" aria-label="Report" ${isReported ? 'disabled' : ''}>
+                <span class="post-action-icon" style="font-size: 1.4rem;">🚨</span>
+              </button>
+              ${!options.isOwner ? `
+              <button class="post-action-btn" onclick="Feed.blockSpillAuthor(event, '${spill.authorId}')" aria-label="Block User">
+                <span class="post-action-icon" style="font-size: 1.4rem; color: var(--rose);">🚫</span>
+              </button>
+              ` : ''}
             </div>
           </div>
 
@@ -329,8 +342,6 @@ export const Feed = {
             <button onclick="event.stopPropagation(); App.navigate('reader', '${spill.id}')">Open Post</button>
             <button onclick="Feed.toggleSaveSpill(event, '${spill.id}')">${isSaved ? 'Remove Bookmark' : 'Bookmark Post'}</button>
             <button onclick="Feed.shareSpill(event, '${spill.id}')">Share Post</button>
-            <button onclick="Feed.reportSpill(event, '${spill.id}')" ${isReported ? 'disabled' : ''}>${isReported ? 'Reported' : 'Report Post'}</button>
-            ${!options.isOwner ? `<button style="color:var(--rose);" onclick="Feed.blockSpillAuthor(event, '${spill.authorId}')">Block User</button>` : ''}
           </div>
 
           ${options.isOwner ? `
@@ -365,6 +376,12 @@ export const Feed = {
 
   _getMyReactionId(spillId, user = null) {
     const sourceUser = user || Storage.getUser();
+    // Because getUser is now async, user MUST be provided. If not, this function will fail.
+    // However, it's currently called securely within _spillCard providing the user.
+    if (sourceUser instanceof Promise) {
+        console.warn('Feed._getMyReactionId called without resolving user promise');
+        return null;
+    }
     const raw = sourceUser && sourceUser.myReactions ? sourceUser.myReactions[spillId] : null;
 
     if (Array.isArray(raw)) {
@@ -390,18 +407,13 @@ export const Feed = {
     }
   },
 
-  /**
-   * Toggle a reaction on a spill.
-   * @param {string} spillId
-   * @param {string} reactionId
-   */
   async react(spillId, requestedReactionId = null) {
     if (typeof window.App !== 'undefined' && App.requireVerified && !App.requireVerified('react to spills')) {
       return;
     }
 
-    const user = Storage.getUser();
-    const spills = Storage.getSpills();
+    const user = await Storage.getUser();
+    const spills = await Storage.getSpills();
     let spill = spills.find(s => s.id === spillId);
 
     if (!spill && window.API && API.isLive) {
@@ -424,7 +436,7 @@ export const Feed = {
           reactions: data.reactions || {}
         };
         spills.push(spill);
-        Storage.saveSpills(spills);
+        await Storage.saveSpills(spills);
       }
     }
 
@@ -437,7 +449,6 @@ export const Feed = {
     const currentReactionId = this._getMyReactionId(spillId, user);
     let nextReactionId = requestedReactionId;
 
-    // Tap on current reaction means undo.
     if (nextReactionId && currentReactionId === nextReactionId) {
       nextReactionId = null;
     }
@@ -450,10 +461,13 @@ export const Feed = {
     if (window.API && API.isLive) {
       const reactionResult = await API.reactToSpill(spillId, nextReactionId, currentReactionId);
       if (!reactionResult.ok) {
-        console.warn('[Feed] API.reactToSpill failed, falling back to local storage.');
+        if (window.Utils && Utils.logError) Utils.logError(reactionResult.error, 'Feed.reactToSpill');
+        Storage.addToSyncQueue({ type: 'react', spillId, nextReactionId, currentReactionId });
       } else {
         cloudReactions = reactionResult.reactions;
       }
+    } else {
+      Storage.addToSyncQueue({ type: 'react', spillId, nextReactionId, currentReactionId });
     }
 
     this._setMyReactionId(user, spillId, nextReactionId);
@@ -484,12 +498,11 @@ export const Feed = {
       Utils.toast('Reaction updated.', 'success');
     }
 
-    Storage.saveUser(user);
-    Storage.saveSpills(spills);
+    await Storage.saveUser(user);
+    await Storage.saveSpills(spills);
 
-    // Re-render only on feed page to avoid flash on reader
     if (document.getElementById('page-feed').classList.contains('active')) {
-      this._renderSpills();
+      await this._renderSpills();
     }
     if (typeof App !== 'undefined' && App._updateSidebarProfile) {
       App._updateSidebarProfile();
@@ -509,7 +522,7 @@ export const Feed = {
       this.activePostMenuSpillId = null;
       this.activeReactionPickerSpillId = spillId;
       if (document.getElementById('page-feed').classList.contains('active')) {
-        this._renderSpills();
+        this._renderSpills(); // Fire and forget async call is fine for timeouts
       }
     }, 420);
   },
@@ -533,7 +546,8 @@ export const Feed = {
     this.activePostMenuSpillId = null;
     this.activeReactionPickerSpillId = null;
 
-    const current = this._getMyReactionId(spillId);
+    const user = await Storage.getUser();
+    const current = this._getMyReactionId(spillId, user);
     const next = current ? null : 'sip';
     await this.react(spillId, next);
   },
@@ -563,14 +577,13 @@ export const Feed = {
     this.activePostMenuSpillId = null;
 
     if (document.getElementById('page-feed').classList.contains('active')) {
-      this._renderSpills();
+      await this._renderSpills();
     }
 
-    // Load the spill data
-    const spill = window.API && API.isLive ? await API.getSpill(spillId) : Storage.getSpills().find(s => s.id === spillId);
+    const spills = await Storage.getSpills();
+    const spill = window.API && API.isLive ? await API.getSpill(spillId) : spills.find(s => s.id === spillId);
     if (!spill) return;
 
-    // Show the bottom sheet
     const sheet = document.getElementById('share-bottom-sheet');
     const friendsList = document.getElementById('share-friends-list');
     
@@ -578,7 +591,6 @@ export const Feed = {
        friendsList.innerHTML = '<div style="text-align:center; padding:20px; color:var(--text-muted);">Loading friends...</div>';
        sheet.style.display = 'block';
 
-       // Setup system share button
        const systemBtn = document.getElementById('btn-share-system');
        if (systemBtn) {
           systemBtn.onclick = async () => {
@@ -597,7 +609,6 @@ export const Feed = {
           };
        }
 
-       // Load friends
        let friends = [];
        if (window.API && API.isLive) {
           const authId = await API.getCurrentUserId();
@@ -605,7 +616,7 @@ export const Feed = {
           const accepted = allFriendships.filter(f => f.status === 'accepted');
           for (const f of accepted) {
              const friendId = f.requester_id === authId ? f.addressee_id : f.requester_id;
-             let friendUser = Storage.getUserById(friendId);
+             let friendUser = await Storage.getUserById(friendId);
              if (!friendUser) {
                 const uData = await API.getOrCreateUserProfile(friendId);
                 if (uData) friendUser = { id: friendId, alias: uData.username, aliasEmoji: '👤' };
@@ -613,8 +624,12 @@ export const Feed = {
              if (friendUser) friends.push(friendUser);
           }
        } else {
-          const user = Storage.getUser();
-          friends = (user.friends || []).map(id => Storage.getUserById(id)).filter(Boolean);
+          const user = await Storage.getUser();
+          const friendIds = user.friends || [];
+          for (const id of friendIds) {
+            const fu = await Storage.getUserById(id);
+            if (fu) friends.push(fu);
+          }
        }
 
        if (friends.length === 0) {
@@ -651,13 +666,13 @@ export const Feed = {
           await API.sendMessage(chat.id, shareText);
        }
     } else {
-       const user = Storage.getUser();
-       let chat = Storage.getChatBetween(user.id, friendId);
+       const user = await Storage.getUser();
+       let chat = await Storage.getChatBetween(user.id, friendId);
        if (!chat) {
           chat = { id: Utils.uid(), participant1: user.id, participant2: friendId, messages: [], updatedAt: Date.now() };
-          const chats = Storage.get('chats') || [];
+          const chats = await Storage.getChats();
           chats.push(chat);
-          Storage.set('chats', chats);
+          await Storage.saveChats(chats);
        }
        chat.messages.push({
           id: Utils.uid(),
@@ -667,10 +682,10 @@ export const Feed = {
           read: false
        });
        chat.updatedAt = Date.now();
-       const chats = Storage.get('chats') || [];
+       const chats = await Storage.getChats();
        const idx = chats.findIndex(c => c.id === chat.id);
        if (idx > -1) chats[idx] = chat;
-       Storage.set('chats', chats);
+       await Storage.saveChats(chats);
     }
 
     setTimeout(() => {
@@ -680,10 +695,10 @@ export const Feed = {
     }, 1000);
   },
 
-  toggleSaveSpill(event, spillId) {
+  async toggleSaveSpill(event, spillId) {
     event.stopPropagation();
 
-    const user = Storage.getUser();
+    const user = await Storage.getUser();
     if (!Array.isArray(user.savedSpills)) user.savedSpills = [];
 
     const idx = user.savedSpills.indexOf(spillId);
@@ -696,22 +711,22 @@ export const Feed = {
     }
 
     this.activePostMenuSpillId = null;
-    Storage.saveUser(user);
+    await Storage.saveUser(user);
 
     if (document.getElementById('page-feed').classList.contains('active')) {
-      this._renderSpills();
+      await this._renderSpills();
     }
   },
 
-  reportSpill(event, spillId) {
+  async reportSpill(event, spillId) {
     event.stopPropagation();
     this.activePostMenuSpillId = null;
 
-    const user = Storage.getUser();
+    const user = await Storage.getUser();
     if (Array.isArray(user.reportedSpills) && user.reportedSpills.includes(spillId)) {
       Utils.toast('You already reported this post.', 'info');
       if (document.getElementById('page-feed').classList.contains('active')) {
-        this._renderSpills();
+        await this._renderSpills();
       }
       return;
     }
@@ -724,39 +739,38 @@ export const Feed = {
     }, 120);
   },
 
-  blockSpillAuthor(event, authorId) {
+  async blockSpillAuthor(event, authorId) {
     event.stopPropagation();
     this.activePostMenuSpillId = null;
-    Storage.blockUser(authorId);
+    await Storage.blockUser(authorId);
     Utils.toast('User blocked. Their posts will be hidden.', 'success');
     if (document.getElementById('page-feed').classList.contains('active')) {
-      this._renderSpills();
+      await this._renderSpills();
     }
   },
 
   _bindTabs() {
     const sortSelect = document.getElementById('feed-sort-select');
     if (sortSelect) {
-      sortSelect.addEventListener('change', (e) => {
+      sortSelect.addEventListener('change', async (e) => {
         this.currentSort = e.target.value;
-        this._renderSpills();
+        await this._renderSpills();
       });
     }
 
     const categoryFilter = document.getElementById('feed-category-filter');
     if (!categoryFilter) return;
 
-    categoryFilter.addEventListener('click', (e) => {
+    categoryFilter.addEventListener('click', async (e) => {
       const tab = e.target.closest('.feed-tab');
       if (!tab || tab.dataset.category === undefined) return;
       document.querySelectorAll('#feed-category-filter .feed-tab').forEach(t => t.classList.remove('active'));
       tab.classList.add('active');
       this.currentCategory = tab.dataset.category;
       this._initialLoadComplete = false;
-      this._renderSpills();
+      await this._renderSpills();
     });
 
-    // Swipe gestures
     this._touchStartX = 0;
     this._touchEndX = 0;
     
@@ -783,14 +797,12 @@ export const Feed = {
     if (activeIdx === -1) return;
 
     if (diff < 0) {
-      // Swipe left -> Next tab
       if (activeIdx < tabs.length - 1) {
         tabs[activeIdx + 1].click();
         const filter = document.getElementById('feed-category-filter');
         if (filter) filter.scrollLeft = tabs[activeIdx + 1].offsetLeft - 20;
       }
     } else {
-      // Swipe right -> Prev tab
       if (activeIdx > 0) {
         tabs[activeIdx - 1].click();
         const filter = document.getElementById('feed-category-filter');
@@ -801,7 +813,7 @@ export const Feed = {
 
   _bindCards() {
     if (!this._globalDismissBound) {
-      document.addEventListener('click', (e) => {
+      document.addEventListener('click', async (e) => {
         let shouldRender = false;
 
         const clickedPicker = e.target.closest('.reaction-picker');
@@ -819,7 +831,7 @@ export const Feed = {
         }
 
         if (shouldRender && document.getElementById('page-feed').classList.contains('active')) {
-          this._renderSpills();
+          await this._renderSpills();
         }
       });
 
