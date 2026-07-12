@@ -8,7 +8,7 @@ export default defineConfig({
   build: {
     outDir: isMobile ? 'dist-mobile' : 'dist',
     rollupOptions: {
-      input: isMobile ? { main: 'app.html' } : { main: 'index.html', app: 'app.html' }
+      input: { main: 'index.html', app: 'app.html' }
     }
   }
 });

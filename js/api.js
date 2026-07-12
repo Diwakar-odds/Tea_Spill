@@ -5,6 +5,8 @@
 
 'use strict';
 
+import { createClient } from '@supabase/supabase-js';
+
 export const API = {
   SUPABASE_URL: '',
   SUPABASE_KEY: '',
@@ -34,13 +36,8 @@ export const API = {
     this.ALLOW_INSECURE_DB_FALLBACK = cfg.allowInsecureFallback;
 
     try {
-      if (typeof supabase === 'undefined') {
-        console.warn('[API] Supabase SDK not loaded. Running in Local Mode.');
-        return;
-      }
-
       if (this.SUPABASE_URL && this.SUPABASE_KEY) {
-        this.client = supabase.createClient(this.SUPABASE_URL, this.SUPABASE_KEY);
+        this.client = createClient(this.SUPABASE_URL, this.SUPABASE_KEY);
         this.isLive = true;
         console.log('[API] Connected to Supabase Cloud Database.');
       } else {
