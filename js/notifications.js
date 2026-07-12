@@ -3,7 +3,7 @@
 export const Notifications = {
   async render() {
     const page = document.getElementById('page-notifications');
-    const user = Storage.getUser();
+    const user = await Storage.getUser();
     
     let dbNotifications = [];
     let pendingRequests = [];
@@ -160,8 +160,8 @@ export const Notifications = {
     `;
   },
   
-  addNotification(type, spillId, spillTitle, actorName) {
-    const user = Storage.getUser();
+  async addNotification(type, spillId, spillTitle, actorName) {
+    const user = await Storage.getUser();
     if (!user.notifications) user.notifications = [];
     
     // Local mock logic only

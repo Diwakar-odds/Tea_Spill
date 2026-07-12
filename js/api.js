@@ -428,7 +428,7 @@ export const API = {
       .slice(0, 32);
   },
 
-  _buildDefaultUsername() {
+  async _buildDefaultUsername() {
     let candidate = '';
 
     if (
@@ -441,7 +441,7 @@ export const API = {
     }
 
     if (!candidate && typeof Storage !== 'undefined' && Storage.getUser) {
-      const local = Storage.getUser();
+      const local = await Storage.getUser();
       candidate = local && local.alias ? local.alias : '';
     }
 
@@ -491,7 +491,7 @@ export const API = {
 
     if (existing) return existing;
 
-    const username = this._buildDefaultUsername();
+    const username = await this._buildDefaultUsername();
 
     let isEdu = false;
     if (this.session && this.session.user && this.session.user.email) {

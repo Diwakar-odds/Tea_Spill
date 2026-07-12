@@ -98,7 +98,7 @@ export const App = {
         }
 
         if (!session) {
-          if (!API.isLive && Storage.getUser().id) {
+          const localProfile = await Storage.getUser(); if (!API.isLive && localProfile.id) {
             console.warn('[App] Offline mode active with cached local profile.');
             const cachedVerif = localStorage.getItem('teaspill_verification') || 'unverified';
             if (cachedVerif === 'verified' && typeof Utils !== 'undefined' && Utils.toast) {
@@ -127,7 +127,7 @@ export const App = {
         // Cross-Platform Sync: Clone Cloud Profile to Local Device Memory
         if (session.user && session.user.user_metadata && session.user.user_metadata.tea_profile) {
           const mergedProfile = {
-            ...Storage.getUser(),
+            ...(await Storage.getUser()),
             ...session.user.user_metadata.tea_profile
           };
           Storage.saveUser(mergedProfile, true);
@@ -136,7 +136,7 @@ export const App = {
         // Ensure a canonical DB profile exists and align local alias/profile fields.
         const dbProfile = await withTimeout(API.getOrCreateUserProfile(session.user.id));
         if (dbProfile) {
-          const mergedLocal = { ...Storage.getUser() };
+          const mergedLocal = { ...(await Storage.getUser()) };
           if (dbProfile.username) mergedLocal.alias = dbProfile.username;
           if (dbProfile.college_name) mergedLocal.collegeName = dbProfile.college_name;
           if (dbProfile.department) mergedLocal.department = dbProfile.department;
@@ -216,7 +216,7 @@ export const App = {
         // Fallback to offline mode if we have a cached local profile OR cached verification
         const cachedVerif = localStorage.getItem('teaspill_verification');
         const hasOnboarded = localStorage.getItem('ts_onboarded') === '1';
-        const hasLocalUser = Storage.getUser().id;
+        const hasLocalUser = (await Storage.getUser()).id;
         
         if (hasLocalUser || cachedVerif) {
           // If the user has never completed onboarding, show it now instead of
@@ -421,7 +421,7 @@ export const App = {
     }
 
     // Cross-Device Sync Fix: Force push the freshly generated local alias to the Cloud!
-    const localProfile = Storage.getUser();
+    const localProfile = await Storage.getUser();
     localProfile.collegeName = collegeInput;
     localProfile.department = deptInput;
     Storage.saveUser(localProfile);
@@ -452,7 +452,7 @@ export const App = {
     document.getElementById('bottom-nav').style.display = '';
 
     // Initialize user — use profile alias from DB/session, never hardcode.
-    const user = Storage.getUser();
+    const user = await Storage.getUser();
     if (!user.alias) {
       user.aliasEmoji = '👤';
     }
@@ -692,8 +692,8 @@ export const App = {
   },
 
   /** Update the sidebar profile card with current user data. */
-  _updateSidebarProfile() {
-    const user = Storage.getUser();
+  async _updateSidebarProfile() {
+    const user = await Storage.getUser();
     const avatarEl = document.getElementById('sidebar-avatar');
     const nameEl = document.getElementById('sidebar-username');
     const pointsEl = document.getElementById('sidebar-points');

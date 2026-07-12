@@ -26,7 +26,7 @@ export const Chat = {
     const page = document.getElementById('page-chat-inbox');
     if (!page) return;
 
-    const user = Storage.getUser();
+    const user = await Storage.getUser();
     let chats = [];
 
     if (window.API && API.isLive) {
@@ -135,7 +135,7 @@ export const Chat = {
     if (!page) return;
 
     this.activeUserId = otherUserId;
-    const user = Storage.getUser();
+    const user = await Storage.getUser();
     
     let otherUser = Storage.getUserById(otherUserId);
     if (!otherUser && window.API && API.isLive) {
@@ -330,7 +330,7 @@ export const Chat = {
     if (window.API && API.isLive) {
       await API.sendMessage(this.activeChatId, text);
     } else {
-      const user = Storage.getUser();
+      const user = await Storage.getUser();
       Storage.sendMessage(this.activeChatId, user.id, text);
       // Mock Reply feature (simulate the other user typing and responding)
       this._simulateMockReply();

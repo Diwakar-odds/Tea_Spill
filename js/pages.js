@@ -10,9 +10,9 @@ export const Pages = {
 
   /* ═══════ PAGES ═══════ */
 
-  renderPages() {
+  async renderPages() {
     const page = document.getElementById('page-pages');
-    const user = Storage.getUser();
+    const user = await Storage.getUser();
     const pages = Storage.getPages();
 
     page.innerHTML = `
@@ -34,7 +34,7 @@ export const Pages = {
     this._bindPageEvents(pages);
   },
 
-  _pageCard(p, user) {
+  async _pageCard(p, user) {
     const isFollowed = user.followedPages.includes(p.id);
     return `
       <div class="community-card" data-page-id="${p.id}">
@@ -55,12 +55,12 @@ export const Pages = {
     `;
   },
 
-  toggleFollow(pageId) {
+  async toggleFollow(pageId) {
     if (typeof window.App !== 'undefined' && App.requireVerified && !App.requireVerified('follow pages')) {
       return;
     }
 
-    const user = Storage.getUser();
+    const user = await Storage.getUser();
     const pages = Storage.getPages();
     const pg = pages.find(p => p.id === pageId);
     if (!pg) return;
@@ -82,13 +82,13 @@ export const Pages = {
     this.renderPages();
   },
 
-  renderPageDetail(pageId) {
+  async renderPageDetail(pageId) {
     const pages = Storage.getPages();
     const pg = pages.find(p => p.id === pageId);
     if (!pg) return;
 
     const spills = Storage.getSpills().filter(s => s.pageId === pageId);
-    const user = Storage.getUser();
+    const user = await Storage.getUser();
     const isFollowed = user.followedPages.includes(pageId);
 
     const page = document.getElementById('page-pages');
@@ -131,12 +131,12 @@ export const Pages = {
     `;
   },
 
-  _bindPageEvents(pages) {
+  async _bindPageEvents(pages) {
     const search = document.getElementById('pages-search');
     if (search) {
-      search.addEventListener('input', () => {
+      search.addEventListener('input', async () => {
         const q = search.value.toLowerCase().trim();
-        const user = Storage.getUser();
+        const user = await Storage.getUser();
         const filtered = q ? pages.filter(p => p.name.toLowerCase().includes(q) || p.desc.toLowerCase().includes(q)) : pages;
         document.getElementById('pages-grid').innerHTML = filtered.map(p => this._pageCard(p, user)).join('');
       });
@@ -145,9 +145,9 @@ export const Pages = {
 
   /* ═══════ GROUPS ═══════ */
 
-  renderGroups() {
+  async renderGroups() {
     const page = document.getElementById('page-groups');
-    const user = Storage.getUser();
+    const user = await Storage.getUser();
     const groups = Storage.getGroups();
 
     page.innerHTML = `
@@ -169,7 +169,7 @@ export const Pages = {
     this._bindGroupEvents(groups);
   },
 
-  _groupCard(g, user) {
+  async _groupCard(g, user) {
     const isJoined = user.joinedGroups.includes(g.id);
     const typeClass = g.type === 'public' ? 'group-type-public' : g.type === 'private' ? 'group-type-private' : 'group-type-secret';
     const typeLabel = g.type.charAt(0).toUpperCase() + g.type.slice(1);
@@ -201,12 +201,12 @@ export const Pages = {
     `;
   },
 
-  toggleJoinGroup(groupId) {
+  async toggleJoinGroup(groupId) {
     if (typeof window.App !== 'undefined' && App.requireVerified && !App.requireVerified('join groups')) {
       return;
     }
 
-    const user = Storage.getUser();
+    const user = await Storage.getUser();
     const groups = Storage.getGroups();
     const grp = groups.find(g => g.id === groupId);
     if (!grp) return;
@@ -232,12 +232,12 @@ export const Pages = {
     this.renderGroups();
   },
 
-  renderGroupDetail(groupId) {
+  async renderGroupDetail(groupId) {
     const groups = Storage.getGroups();
     const grp = groups.find(g => g.id === groupId);
     if (!grp) return;
 
-    const user = Storage.getUser();
+    const user = await Storage.getUser();
     const isJoined = user.joinedGroups.includes(groupId);
     const spills = Storage.getSpills().filter(s => s.groupId === groupId);
     const messages = grp.messages || [];
@@ -310,7 +310,7 @@ export const Pages = {
     if (chatBox) chatBox.scrollTop = chatBox.scrollHeight;
   },
 
-  sendGroupMessage(groupId) {
+  async sendGroupMessage(groupId) {
     if (typeof window.App !== 'undefined' && App.requireVerified && !App.requireVerified('send group messages')) {
       return;
     }
@@ -324,7 +324,7 @@ export const Pages = {
     if (!grp) return;
 
     if (!grp.messages) grp.messages = [];
-    const user = Storage.getUser();
+    const user = await Storage.getUser();
     const aliasName = user.alias || 'Tea User';
     const aliasEmoji = user.aliasEmoji || '👤';
     grp.messages.push({
@@ -342,12 +342,12 @@ export const Pages = {
     Utils.toast('💬 Message sent!', 'success');
   },
 
-  _bindGroupEvents(groups) {
+  async _bindGroupEvents(groups) {
     const search = document.getElementById('groups-search');
     if (search) {
-      search.addEventListener('input', () => {
+      search.addEventListener('input', async () => {
         const q = search.value.toLowerCase().trim();
-        const user = Storage.getUser();
+        const user = await Storage.getUser();
         const filtered = q ? groups.filter(g => g.name.toLowerCase().includes(q)) : groups;
         document.getElementById('groups-grid').innerHTML = filtered.map(g => this._groupCard(g, user)).join('');
       });
@@ -356,9 +356,9 @@ export const Pages = {
 
   /* ═══════ CHANNELS ═══════ */
 
-  renderChannels() {
+  async renderChannels() {
     const page = document.getElementById('page-channels');
-    const user = Storage.getUser();
+    const user = await Storage.getUser();
     const channels = Storage.getChannels();
 
     page.innerHTML = `
@@ -376,7 +376,7 @@ export const Pages = {
     this._bindChannelEvents(channels);
   },
 
-  _channelCard(c, user) {
+  async _channelCard(c, user) {
     const isSub = user.subscribedChannels.includes(c.id);
     return `
       <div class="community-card" data-channel-id="${c.id}" onclick="Pages.renderChannelDetail('${c.id}')">
@@ -400,12 +400,12 @@ export const Pages = {
     `;
   },
 
-  toggleSubscribe(channelId) {
+  async toggleSubscribe(channelId) {
     if (typeof window.App !== 'undefined' && App.requireVerified && !App.requireVerified('subscribe to channels')) {
       return;
     }
 
-    const user = Storage.getUser();
+    const user = await Storage.getUser();
     const channels = Storage.getChannels();
     const ch = channels.find(c => c.id === channelId);
     if (!ch) return;
@@ -427,12 +427,12 @@ export const Pages = {
     this.renderChannels();
   },
 
-  renderChannelDetail(channelId) {
+  async renderChannelDetail(channelId) {
     const channels = Storage.getChannels();
     const ch = channels.find(c => c.id === channelId);
     if (!ch) return;
 
-    const user = Storage.getUser();
+    const user = await Storage.getUser();
     const isSub = user.subscribedChannels.includes(channelId);
     const broadcasts = ch.broadcasts || [];
 
