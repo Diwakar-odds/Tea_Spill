@@ -337,65 +337,7 @@ export const API = {
     }
   },
 
-  async registerPushToken(token) {
-    if (!this.isLive || !this.client) return;
-    const userId = await this.getCurrentUserId();
-    if (!userId) return;
-    try {
-      // Upsert the push token
-      await this.client.from('user_push_tokens').upsert({ user_id: userId, token: token }, { onConflict: 'user_id' });
-      console.log('[API] Push token registered');
-    } catch (e) {
-      console.error('[API] Failed to register push token:', e);
-    }
-  },
 
-  subscribeToLiveNotifications(userId, callback) {
-    if (!this.isLive || !this.client) return;
-    this.client.channel('custom-notifications-channel')
-      .on(
-        'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}` },
-        (payload) => {
-          callback(payload.new);
-        }
-      )
-      .subscribe();
-  },
-
-  subscribeToChatChannel(chatId, messageCallback, typingCallback) {
-    if (!this.isLive || !this.client) return null;
-    const channel = this.client.channel(`messages-${chatId}`, {
-      config: {
-        broadcast: { ack: false },
-      },
-    })
-      .on(
-        'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'messages', filter: `chat_id=eq.${chatId}` },
-        (payload) => {
-          if (messageCallback) messageCallback(payload.new);
-        }
-      )
-      .on(
-        'broadcast',
-        { event: 'typing' },
-        (payload) => {
-          if (typingCallback) typingCallback(payload.payload);
-        }
-      )
-      .subscribe();
-    return channel;
-  },
-
-  async broadcastTyping(channel, userId) {
-    if (!this.isLive || !channel) return;
-    await channel.send({
-      type: 'broadcast',
-      event: 'typing',
-      payload: { userId: userId }
-    });
-  },
 
   subscribeToFriendships(callback) {
     if (!this.isLive || !this.client) return null;
@@ -487,16 +429,7 @@ export const API = {
     }
 
     if (existing) return existing;
-
     const username = await this._buildDefaultUsername();
-
-    let isEdu = false;
-    if (this.session && this.session.user && this.session.user.email) {
-      const email = String(this.session.user.email).toLowerCase();
-      if (email.endsWith('.edu') || email.endsWith('.edu.in')) {
-        isEdu = true;
-      }
-    }
 
     const { data: created, error: createError } = await this.client
       .from('users')
@@ -505,7 +438,7 @@ export const API = {
           auth_id: authId,
           username,
           tea_points: 0,
-          verification_status: isEdu ? 'verified' : 'unverified'
+          verification_status: 'unverified'
         }
       ])
       .select(cols)
@@ -703,7 +636,8 @@ export const API = {
     const { data, error } = await this.client
       .from('friendships')
       .select('id, requester_id, addressee_id, status, created_at')
-      .or(`requester_id.eq.${authId},addressee_id.eq.${authId}`);
+      .or(`requester_id.eq.${authId},addressee_id.eq.${authId}`)
+      .limit(200);
 
     if (error) {
       console.error('[API] Failed to fetch friendships:', error);
@@ -856,7 +790,7 @@ export const API = {
 
       if (!this.ALLOW_INSECURE_DB_FALLBACK) return [];
 
-      let query = this.client.from('users').select('*').order('created_at', { ascending: false });
+      let query = this.client.from('users').select('*').order('created_at', { ascending: false }).limit(100);
       if (status && status !== 'all') query = query.eq('verification_status', status);
       const { data, error } = await query;
       if (error) {
@@ -934,7 +868,7 @@ export const API = {
       return false;
     }
 
-    const persistedUsername = this._buildDefaultUsername();
+    const persistedUsername = await this._buildDefaultUsername();
 
     // Check email for auto-verification
     let assignedStatus = 'pending';

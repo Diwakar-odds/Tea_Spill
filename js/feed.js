@@ -600,7 +600,7 @@ export const Feed = {
                    title: 'Tea Spill',
                    text: `Check out this tea: ${spill.title}`,
                    url: url
-                }).catch(err => console.log(err));
+                }).catch(err => { if(window.Utils) Utils.logError(err, 'Share Error'); else console.warn(err); });
              } else {
                 navigator.clipboard.writeText(url);
                 Utils.toast('Link copied to clipboard', 'success');
@@ -618,7 +618,7 @@ export const Feed = {
              const friendId = f.requester_id === authId ? f.addressee_id : f.requester_id;
              let friendUser = await Storage.getUserById(friendId);
              if (!friendUser) {
-                const uData = await API.getOrCreateUserProfile(friendId);
+                const uData = await API.getUserProfileById(friendId);
                 if (uData) friendUser = { id: friendId, alias: uData.username, aliasEmoji: '👤' };
              }
              if (friendUser) friends.push(friendUser);

@@ -334,6 +334,7 @@ export const Storage = {
       fromUser.friendRequestsReceived = (fromUser.friendRequestsReceived || []).filter(id => id !== toId);
       if (!fromUser.friends) fromUser.friends = [];
       if (!fromUser.friends.includes(toId)) fromUser.friends.push(toId);
+      fromUser.friends = [...new Set(fromUser.friends)];
       if (!fromUser.notifications) fromUser.notifications = [];
       fromUser.notifications.push({
         id: Utils.uid(),
@@ -351,6 +352,7 @@ export const Storage = {
       toUser.friendRequestsReceived = (toUser.friendRequestsReceived || []).filter(id => id !== fromId);
       if (!toUser.friends) toUser.friends = [];
       if (!toUser.friends.includes(fromId)) toUser.friends.push(fromId);
+      toUser.friends = [...new Set(toUser.friends)];
       await this.saveUserById(toUser);
     }
     Utils.toast('Friend request accepted! 🎉', 'success');

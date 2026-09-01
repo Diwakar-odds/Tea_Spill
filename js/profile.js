@@ -26,7 +26,7 @@ export const Profile = {
         user = {
           id: dbProfile.auth_id || dbProfile.id,
           alias: dbProfile.username || dbProfile.real_name || 'Unknown',
-          aliasEmoji: dbProfile.preferences?.emoji || '👻',
+          aliasEmoji: dbProfile.preferences?.aliasEmoji || '👻',
           collegeName: dbProfile.college_name,
           department: dbProfile.department,
           section: dbProfile.section,
@@ -47,13 +47,22 @@ export const Profile = {
 
     const spills = await Storage.getSpills();
     let friendshipStatus = null; 
+    let allFriendships = null;
+    let currentAuthId = null;
+
+    if (window.API && API.isLive) {
+      try {
+        allFriendships = await API.getFriendships();
+        currentAuthId = await API.getCurrentUserId();
+      } catch (err) {
+        console.warn('[Profile] Failed to pre-fetch friendships:', err);
+      }
+    }
 
     if (window.API && API.isLive) {
       if (isMe && typeof API.getMyProfile === 'function') {
         try {
           dbProfile = await API.getMyProfile();
-          const friendships = await API.getFriendships();
-          const authId = await API.getCurrentUserId();
           
           if (dbProfile) {
             const mergedUser = { ...user };
@@ -64,10 +73,11 @@ export const Profile = {
             if (dbProfile.section) mergedUser.section = dbProfile.section;
             if (!mergedUser.joined && dbProfile.created_at) mergedUser.joined = dbProfile.created_at;
             
-            if (friendships && authId) {
-              mergedUser.friends = friendships
+            if (allFriendships && currentAuthId) {
+              const friendsList = allFriendships
                 .filter(f => f.status === 'accepted')
-                .map(f => f.requester_id === authId ? f.addressee_id : f.requester_id);
+                .map(f => f.requester_id === currentAuthId ? f.addressee_id : f.requester_id);
+              mergedUser.friends = [...new Set(friendsList)];
             }
             
             user = mergedUser;
@@ -78,14 +88,14 @@ export const Profile = {
         }
       } else if (!isMe && typeof API.searchUsers === 'function') {
         try {
-          const friendships = await API.getFriendships();
-          const authId = await API.getCurrentUserId();
-          const rel = friendships.find(f => f.requester_id === userId || f.addressee_id === userId);
-          if (rel) {
-            if (rel.status === 'accepted') friendshipStatus = 'friends';
-            else if (rel.status === 'pending') {
-              if (rel.requester_id === authId) friendshipStatus = 'pending_sent';
-              else friendshipStatus = 'pending_received';
+          if (allFriendships) {
+            const rel = allFriendships.find(f => f.requester_id === userId || f.addressee_id === userId);
+            if (rel) {
+              if (rel.status === 'accepted') friendshipStatus = 'friends';
+              else if (rel.status === 'pending') {
+                if (rel.requester_id === currentAuthId) friendshipStatus = 'pending_sent';
+                else friendshipStatus = 'pending_received';
+              }
             }
           }
         } catch (err) {
@@ -103,7 +113,7 @@ export const Profile = {
               await Storage.saveUserById({
                 id: fp.auth_id || fp.id,
                 alias: fp.username || fp.real_name || 'Unknown',
-                aliasEmoji: fp.preferences?.emoji || '👻',
+                aliasEmoji: fp.preferences?.aliasEmoji || '👻',
                 collegeName: fp.college_name,
                 department: fp.department,
                 section: fp.section,
@@ -123,10 +133,8 @@ export const Profile = {
     let pendingRequests = [];
     if (isMe && window.API && API.isLive) {
       try {
-        const friendships = await API.getFriendships();
-        const authId = await API.getCurrentUserId();
-        if (friendships && authId) {
-          const pendingReceived = friendships.filter(f => f.status === 'pending' && f.addressee_id === authId);
+        if (allFriendships && currentAuthId) {
+          const pendingReceived = allFriendships.filter(f => f.status === 'pending' && f.addressee_id === currentAuthId);
           for (const pr of pendingReceived) {
             let requesterProfile = await Storage.getUserById(pr.requester_id);
             if (!requesterProfile) {
@@ -135,7 +143,7 @@ export const Profile = {
                 requesterProfile = {
                   id: rp.auth_id || rp.id,
                   alias: rp.username || rp.real_name || 'Unknown',
-                  aliasEmoji: rp.preferences?.emoji || '👻',
+                  aliasEmoji: rp.preferences?.aliasEmoji || '👻',
                   collegeName: rp.college_name,
                   friends: [],
                   friendRequestsSent: [],
