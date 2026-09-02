@@ -128,6 +128,7 @@ export const Storage = {
   async loadCollegesJSON() {
     if (this._jsonLoaded) return;
     try {
+      this._customCollegesCache = (await this.get('custom_colleges')) || [];
       const resp = await fetch('data/colleges.json');
       const data = await resp.json();
       const ICONS = {
@@ -778,11 +779,8 @@ export const Storage = {
   /* ─── Colleges ─── */
   _customCollegesCache: null,
 
-  async getColleges() {
-    if (!this._customCollegesCache) {
-      this._customCollegesCache = await this.get('custom_colleges') || [];
-    }
-    const custom = this._customCollegesCache;
+  getColleges() {
+    const custom = this._customCollegesCache || [];
     const all = [...DEFAULT_COLLEGES, ...this._jsonColleges, ...custom];
     const seen = new Set();
     return all.filter(c => {
@@ -799,7 +797,7 @@ export const Storage = {
     }
     this._customCollegesCache.push(college);
     await this.set('custom_colleges', this._customCollegesCache);
-    return await this.getColleges();
+    return this.getColleges();
   },
 
   /* ─── Pages / Groups / Channels ─── */
