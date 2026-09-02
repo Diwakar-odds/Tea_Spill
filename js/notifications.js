@@ -99,7 +99,7 @@ export const Notifications = {
 
     // Mark as read locally or remotely
     if (window.API && API.isLive) {
-      const authId = API.getCurrentUserId();
+      const authId = await API.getCurrentUserId();
       if (authId) {
         API.client.from('notifications').update({ read: true }).eq('user_id', authId).eq('read', false).then();
       }
@@ -125,14 +125,14 @@ export const Notifications = {
 
     if (n.type === 'like') { icon = '❤️'; text = 'reacted to your spill'; onclick = `App.navigate('reader', '${n.reference_id}')`; }
     else if (n.type === 'comment') { icon = '💬'; text = 'commented on your spill'; onclick = `App.navigate('reader', '${n.reference_id}')`; }
-    else if (n.type === 'friend_request') { icon = '🤝'; text = 'sent you a friend request'; subtext = 'Check your friend requests above'; onclick = `App.navigate('notifications')`; }
+    else if (n.type === 'friend_request') { icon = '🤝'; text = 'sent you a friend request'; subtext = 'Check your friend requests above'; onclick = `App.navigate('profile', '${n.actor_id}')`; }
     else if (n.type === 'friend_accept') { icon = '🎉'; text = 'accepted your friend request'; subtext = 'You are now friends!'; onclick = `App.navigate('profile', '${n.actor_id}')`; }
     else if (n.type === 'message') { icon = '💬'; text = 'sent you a message'; onclick = `App.navigate('chat-thread', '${n.actor_id}')`; }
     else if (n.type === 'share') { icon = '📤'; text = 'shared a spill with you'; }
 
     let actorName = n.actorName || 'Someone';
     if (n.actor_id && window.API && API.isLive) {
-       let actorUser = Storage.getUserById(n.actor_id);
+       let actorUser = await Storage.getUserById(n.actor_id);
        if (!actorUser) {
           const uData = await API.getOrCreateUserProfile(n.actor_id);
           if (uData) actorUser = { alias: uData.username };

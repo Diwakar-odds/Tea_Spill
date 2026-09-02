@@ -63,8 +63,7 @@ const DAILY_CHALLENGES = [
 
 export const REACTION_GIFS = [
   "https://media.giphy.com/media/13HgwGsXF0aiGY/giphy.gif", // sip tea
-  "https://media.giphy.com/media/26n6Gx9moCgs1pUuk/giphy.gif", // laugh
-  "https://media.giphy.com/media/L0SaMZxxqMgsAJf69v/giphy.gif", // mind blown
+  "https://media.giphy.com/media/l41YkxvU8c7J7Bba0/giphy.gif",
   "https://media.giphy.com/media/l0HlvtIPzPdt2usKs/giphy.gif", // shook
   "https://media.giphy.com/media/3o7TKyOoGtsprNnvu8/giphy.gif", // crying
   "https://media.giphy.com/media/xT9IgG50Fb7Mi0prBC/giphy.gif", // wait what
