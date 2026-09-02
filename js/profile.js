@@ -246,7 +246,10 @@ export const Profile = {
 
     page.innerHTML = `
       <div class="profile-header-section">
-        <div class="profile-avatar-large">${user.aliasEmoji}</div>
+        <div class="profile-avatar-large" style="position:relative; display:inline-block;">
+          <span id="profile-avatar-display">${user.aliasEmoji || '👤'}</span>
+          ${isMe ? `<button id="btn-edit-emoji" class="btn btn-ghost btn-sm" style="position:absolute; bottom:0px; right:-10px; background:var(--bg-card); border-radius:50%; box-shadow:var(--shadow-sm); font-size:1.2rem; padding:4px; height:32px; width:32px; display:flex; align-items:center; justify-content:center; border:1px solid var(--border-default);" aria-label="Edit Avatar">✏️</button>` : ''}
+        </div>
         <h1 class="profile-display-name">${Utils.escapeHtml(user.alias)}</h1>
         <p class="profile-college-info">
           Campus Tea Spiller · Joined ${joinedLabel}
@@ -455,6 +458,47 @@ export const Profile = {
 
     document.querySelectorAll('#saved-spills-list .spill-card').forEach(card => {
       card.addEventListener('click', () => App.navigate('reader', card.dataset.spillId));
+    });
+
+    if (isMe) {
+      this._bindEmojiEdit();
+    }
+  },
+
+  _bindEmojiEdit() {
+    const btn = document.getElementById('btn-edit-emoji');
+    if (!btn) return;
+    btn.addEventListener('click', async () => {
+      const currentEmoji = document.getElementById('profile-avatar-display').textContent;
+      const newEmoji = prompt('Enter a single emoji for your profile picture:', currentEmoji);
+      
+      if (newEmoji && newEmoji.trim() !== '' && newEmoji !== currentEmoji) {
+        // Grab the first 4 characters (sufficient for most compound emojis)
+        const emoji = newEmoji.trim().substring(0, 4); 
+        
+        // Update local storage
+        const user = await Storage.getUser();
+        user.aliasEmoji = emoji;
+        if (!user.preferences) user.preferences = {};
+        user.preferences.aliasEmoji = emoji;
+        await Storage.saveUser(user, true);
+
+        // Update UI
+        document.getElementById('profile-avatar-display').textContent = emoji;
+        
+        // Update sidebar
+        const sidebarAvatar = document.getElementById('sidebar-avatar');
+        if (sidebarAvatar) sidebarAvatar.textContent = emoji;
+
+        // Sync to Supabase
+        if (window.API && API.isLive) {
+          await API.syncUserPreferences(user.preferences);
+        }
+        
+        if (window.Utils && Utils.toast) {
+          Utils.toast('Profile picture updated!', 'success');
+        }
+      }
     });
   },
 

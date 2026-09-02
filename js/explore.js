@@ -132,10 +132,10 @@ export const Explore = {
       </div>
     `;
 
-    this._bindEvents(spills);
+    this._bindEvents(spills, initialQuery);
   },
 
-  _bindEvents(spills) {
+  _bindEvents(spills, initialQuery) {
     document.querySelectorAll('#explore-categories .explore-cat-card').forEach(card => {
       card.addEventListener('click', async () => {
         Feed.currentCategory = card.dataset.category;

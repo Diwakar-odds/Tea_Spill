@@ -384,9 +384,9 @@ export const API = {
       candidate = local && local.alias ? local.alias : '';
     }
 
-    if (!candidate && this.session && this.session.user && this.session.user.email) {
-      const emailPrefix = String(this.session.user.email).split('@')[0] || '';
-      candidate = `user_${emailPrefix}`;
+    if (!candidate && window.Utils && window.Utils.randomAlias) {
+      const randomData = window.Utils.randomAlias();
+      candidate = randomData.alias;
     }
 
     const normalized = this._normalizeUsername(candidate);
@@ -656,7 +656,8 @@ export const API = {
       const { data: existing } = await this.client
         .from('friendships')
         .select('id, status')
-        .or(`and(requester_id.eq.${authId},addressee_id.eq.${otherUserId}),and(requester_id.eq.${otherUserId},addressee_id.eq.${authId})`)
+        .in('requester_id', [authId, otherUserId])
+        .in('addressee_id', [authId, otherUserId])
         .maybeSingle();
 
       if (existing) {

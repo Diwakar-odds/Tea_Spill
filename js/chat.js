@@ -88,7 +88,7 @@ export const Chat = {
       for (const chat of chats) {
         const otherUserId = chat.otherUserId;
         
-        let otherUser = Storage.getUserById(otherUserId);
+        let otherUser = await Storage.getUserById(otherUserId);
         if (!otherUser && window.API && API.isLive) {
            // Fallback fetch if user not in local memory
            const uData = await API.getOrCreateUserProfile(otherUserId);
@@ -137,7 +137,7 @@ export const Chat = {
     this.activeUserId = otherUserId;
     const user = await Storage.getUser();
     
-    let otherUser = Storage.getUserById(otherUserId);
+    let otherUser = await Storage.getUserById(otherUserId);
     if (!otherUser && window.API && API.isLive) {
       const uData = await API.getOrCreateUserProfile(otherUserId);
       if (uData) otherUser = { id: otherUserId, alias: uData.username, aliasEmoji: '👤' };
@@ -226,8 +226,8 @@ export const Chat = {
         
         <div class="chat-header" style="display:flex; align-items:center; gap:var(--space-md); padding-bottom:var(--space-md); border-bottom:1px solid var(--border-subtle); margin-bottom:var(--space-md);">
           <button class="btn-ghost" onclick="App.navigate('chat-inbox')" style="padding:4px 8px;">←</button>
-          <div style="font-size:1.5rem;">${otherUser.aliasEmoji || '👤'}</div>
-          <div>
+          <div style="font-size:1.5rem; cursor:pointer;" onclick="App.navigate('profile', '${otherUser.id}')">${otherUser.aliasEmoji || '👤'}</div>
+          <div style="cursor:pointer;" onclick="App.navigate('profile', '${otherUser.id}')">
             <div style="font-weight:600;">${Utils.escapeHtml(otherUser.alias || 'Tea User')}</div>
             <div id="chat-typing-indicator" style="font-size:var(--font-size-xs); color:var(--amber); opacity:0; transition:opacity 0.2s;">typing...</div>
           </div>
@@ -279,7 +279,7 @@ export const Chat = {
         <div class="chat-input-area" style="display:flex; gap:var(--space-sm); margin-top:var(--space-sm); padding-top:var(--space-md); border-top:1px solid var(--border-subtle);">
           <button class="btn-ghost" style="border-radius:var(--radius-full); width:40px; height:40px; padding:0;" onclick="document.getElementById('chat-gif-picker').style.display = document.getElementById('chat-gif-picker').style.display === 'none' ? 'block' : 'none'">GIF</button>
           <input type="text" id="chat-input" placeholder="Message..." style="flex:1; background:var(--bg-input); border:1px solid var(--border-default); padding:8px 16px; border-radius:var(--radius-full); color:var(--text-primary); outline:none;">
-          <button class="btn-primary" style="border-radius:var(--radius-full); width:40px; height:40px; display:flex; align-items:center; justify-content:center; padding:0;" onclick="Chat.sendMessage()">↑</button>
+          <button class="btn-primary" style="border-radius:var(--radius-full); width:40px; height:40px; display:flex; align-items:center; justify-content:center; padding:0; padding-left:3px;" onclick="Chat.sendMessage()">➤</button>
         </div>
       </div>
     `;
