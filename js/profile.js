@@ -86,8 +86,21 @@ export const Profile = {
         } catch (err) {
           console.warn('[Profile] Failed to load live profile data:', err);
         }
-      } else if (!isMe && typeof API.searchUsers === 'function') {
+      } else if (!isMe) {
         try {
+          // Always fetch fresh profile to ensure emoji/stats are updated
+          const freshProfile = typeof API.getUserProfileById === 'function' 
+            ? await API.getUserProfileById(userId) 
+            : await API.getOrCreateUserProfile(userId);
+            
+          if (freshProfile) {
+            user.aliasEmoji = (freshProfile.preferences && freshProfile.preferences.aliasEmoji) ? freshProfile.preferences.aliasEmoji : (user.aliasEmoji || '👤');
+            if (freshProfile.username) user.alias = freshProfile.username;
+            if (typeof freshProfile.tea_points === 'number') user.teaPoints = freshProfile.tea_points;
+            if (freshProfile.college_name) user.collegeName = freshProfile.college_name;
+            await Storage.saveUserById(user, true);
+          }
+
           if (allFriendships) {
             const rel = allFriendships.find(f => f.requester_id === userId || f.addressee_id === userId);
             if (rel) {
@@ -99,7 +112,7 @@ export const Profile = {
             }
           }
         } catch (err) {
-          console.warn('[Profile] Failed to load live friendships:', err);
+          console.warn('[Profile] Failed to load live user data:', err);
         }
       }
     }
@@ -256,19 +269,19 @@ export const Profile = {
         </p>
 
         <div class="profile-stats">
-          <div class="profile-stat">
+          <div class="profile-stat" style="cursor:pointer; transition:transform 0.2s;" onmouseover="this.style.transform='scale(1.05)'" onmouseout="this.style.transform='scale(1)'" onclick="document.getElementById('profile-badges-section') ? document.getElementById('profile-badges-section').scrollIntoView({behavior: 'smooth', block: 'start'}) : null">
             <div class="profile-stat-value">${user.teaPoints}</div>
             <div class="profile-stat-label">🍵 Tea Points</div>
           </div>
-          <div class="profile-stat">
+          <div class="profile-stat" style="cursor:pointer; transition:transform 0.2s;" onmouseover="this.style.transform='scale(1.05)'" onmouseout="this.style.transform='scale(1)'" onclick="document.getElementById('profile-spills-section') ? document.getElementById('profile-spills-section').scrollIntoView({behavior: 'smooth', block: 'start'}) : null">
             <div class="profile-stat-value">${user.spills || mySpills.length}</div>
             <div class="profile-stat-label">Spills</div>
           </div>
-          <div class="profile-stat">
+          <div class="profile-stat" style="cursor:pointer; transition:transform 0.2s;" onmouseover="this.style.transform='scale(1.05)'" onmouseout="this.style.transform='scale(1)'" onclick="document.getElementById('profile-friends-section') ? document.getElementById('profile-friends-section').scrollIntoView({behavior: 'smooth', block: 'start'}) : null">
             <div class="profile-stat-value">${user.friends ? user.friends.length : 0}</div>
             <div class="profile-stat-label">Friends</div>
           </div>
-          <div class="profile-stat">
+          <div class="profile-stat" style="cursor:pointer; transition:transform 0.2s;" onmouseover="this.style.transform='scale(1.05)'" onmouseout="this.style.transform='scale(1)'" onclick="App.navigate('notifications')">
             <div class="profile-stat-value">${totalReactionsReceived}</div>
             <div class="profile-stat-label">Received</div>
           </div>
@@ -340,7 +353,7 @@ export const Profile = {
       </div>
 
       <!-- Badges -->
-      <div style="margin-bottom:var(--space-3xl)">
+      <div id="profile-badges-section" style="margin-bottom:var(--space-3xl)">
         <h2 class="section-title" style="font-size:var(--font-size-lg);margin-bottom:var(--space-lg)">🏅 Badges (${userBadges.length}/${allBadges.length})</h2>
         ${userBadges.length > 0 ? `
           <div class="profile-badges" style="justify-content:flex-start;flex-wrap:wrap;gap:var(--space-sm)">
@@ -359,7 +372,7 @@ export const Profile = {
       </div>
 
       <!-- My Spills -->
-      <div style="margin-bottom:var(--space-3xl)">
+      <div id="profile-spills-section" style="margin-bottom:var(--space-3xl)">
         <h2 class="section-title" style="font-size:var(--font-size-lg);margin-bottom:var(--space-lg)">☕ My Spills (${mySpills.length})</h2>
         <div class="feed-list" id="my-spills-list">
           ${mySpills.length > 0
@@ -375,7 +388,7 @@ export const Profile = {
 
       <!-- Pending Friend Requests -->
       ${isMe && pendingRequests.length > 0 ? `
-      <div style="margin-bottom:var(--space-3xl)">
+      <div id="profile-requests-section" style="margin-bottom:var(--space-3xl)">
         <h2 class="section-title" style="font-size:var(--font-size-lg);margin-bottom:var(--space-lg)">📬 Friend Requests (${pendingRequests.length})</h2>
         <div style="display:flex; flex-direction:column; gap:var(--space-sm)">
           ${pendingRequests.map(pr => `
@@ -396,7 +409,7 @@ export const Profile = {
       ` : ''}
 
       <!-- Friends List -->
-      <div style="margin-bottom:var(--space-3xl)">
+      <div id="profile-friends-section" style="margin-bottom:var(--space-3xl)">
         <h2 class="section-title" style="font-size:var(--font-size-lg);margin-bottom:var(--space-lg)">👥 Friends (${resolvedFriends.length})</h2>
         ${resolvedFriends.length > 0 ? `
         <div style="display:flex; flex-direction:column; gap:var(--space-sm)">

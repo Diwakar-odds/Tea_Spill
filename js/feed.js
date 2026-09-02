@@ -242,13 +242,6 @@ export const Feed = {
             
             <div style="display:flex; align-items:center; gap:8px;">
               <div class="spill-temp ${temp.class}">${temp.label}</div>
-              <button class="post-action-btn post-action-more-btn ${isMenuOpen ? 'active' : ''}"
-                      data-action="open-more-menu"
-                      onclick="Feed.togglePostMenu(event, '${spill.id}')"
-                      aria-label="More actions"
-                      style="padding:4px; min-height:auto;">
-                <span class="post-action-icon" style="font-size: 1.25rem;">⋯</span>
-              </button>
             </div>
           </div>
         </div>
@@ -264,7 +257,7 @@ export const Feed = {
 
         <div class="spill-card-footer" onclick="event.stopPropagation();">
           <div class="post-action-row instagram-actions" style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 8px;">
-            <div class="action-group-left" style="display:flex; gap: 8px;">
+            <div class="action-group-left" style="display:flex; gap: 4px; align-items:center;">
               <button class="post-action-btn reaction-main-btn ${currentReactionId ? 'active' : ''}"
                       data-action="react-primary"
                       onmousedown="Feed.onReactionPressStart(event, '${spill.id}')"
@@ -275,57 +268,49 @@ export const Feed = {
                       ontouchcancel="Feed.onReactionPressCancel()"
                       onclick="Feed.handleReactionTap(event, '${spill.id}')"
                       ondblclick="Feed.selectReaction(event, '${spill.id}', 'sip')">
-                <span class="post-action-icon" style="font-size: 1.4rem;">${currentReaction ? currentReaction.emoji : '🤍'}</span>
+                <span class="post-action-icon svg-icon-wrapper" style="color: ${currentReactionId ? '#f43f5e' : 'inherit'};">
+                  ${currentReactionId 
+                    ? `<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" class="svg-icon"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>`
+                    : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="svg-icon"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>`}
+                </span>
+                ${Utils.totalReactions(spill.reactions) > 0 ? `<span class="action-count">${Utils.formatNumber(Utils.totalReactions(spill.reactions))}</span>` : ''}
               </button>
 
               <button class="post-action-btn" onclick="event.stopPropagation(); App.navigate('reader', '${spill.id}')" aria-label="Comment">
-                <span class="post-action-icon" style="font-size: 1.4rem;">💬</span>
+                <span class="post-action-icon svg-icon-wrapper">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="svg-icon"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
+                </span>
+                ${spill.comments ? Object.keys(spill.comments).length > 0 ? `<span class="action-count">${Object.keys(spill.comments).length}</span>` : '' : ''}
               </button>
 
               <button class="post-action-btn" onclick="Feed.shareSpill(event, '${spill.id}')" aria-label="Share">
-                <span class="post-action-icon" style="font-size: 1.4rem;">📤</span>
+                <span class="post-action-icon svg-icon-wrapper">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="svg-icon"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>
+                </span>
               </button>
             </div>
 
-            <div class="action-group-right">
+            <div class="action-group-right" style="display:flex; gap: 4px; align-items:center;">
               <button class="post-action-btn" onclick="Feed.toggleSaveSpill(event, '${spill.id}')" aria-label="Save">
-                <span class="post-action-icon" style="font-size: 1.4rem;">${isSaved ? '🔖' : '📑'}</span>
+                <span class="post-action-icon svg-icon-wrapper" style="color: ${isSaved ? 'var(--primary)' : 'inherit'};">
+                  ${isSaved 
+                    ? `<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" class="svg-icon"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path></svg>`
+                    : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="svg-icon"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path></svg>`}
+                </span>
               </button>
-              <button class="post-action-btn" onclick="Feed.reportSpill(event, '${spill.id}')" aria-label="Report" ${isReported ? 'disabled' : ''}>
-                <span class="post-action-icon" style="font-size: 1.4rem;">🚨</span>
+              
+              <button class="post-action-btn post-action-more-btn ${isMenuOpen ? 'active' : ''}"
+                      data-action="open-more-menu"
+                      onclick="Feed.togglePostMenu(event, '${spill.id}')"
+                      aria-label="More actions">
+                <span class="post-action-icon svg-icon-wrapper">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="svg-icon"><circle cx="12" cy="12" r="1.5"></circle><circle cx="19" cy="12" r="1.5"></circle><circle cx="5" cy="12" r="1.5"></circle></svg>
+                </span>
               </button>
-              ${!options.isOwner ? `
-              <button class="post-action-btn" onclick="Feed.blockSpillAuthor(event, '${spill.authorId}')" aria-label="Block User">
-                <span class="post-action-icon" style="font-size: 1.4rem; color: var(--rose);">🚫</span>
-              </button>
-              ` : ''}
             </div>
           </div>
 
-          ${Utils.totalReactions(spill.reactions) > 0 ? `
-            <div style="font-size: 0.9rem; font-weight: 600; cursor: pointer; color: var(--text-primary); padding-left: 8px;" onclick="Feed.handleReactionTap(event, '${spill.id}')">
-              ${(() => {
-                  const topEmojis = Object.entries(spill.reactions || {})
-                    .filter(([k,v]) => v > 0)
-                    .sort((a,b) => b[1]-a[1])
-                    .slice(0, 3)
-                    .map(([id]) => {
-                       const r = typeof REACTIONS !== 'undefined' ? REACTIONS.find(r=>r.id===id) : null;
-                       if (r) return r.emoji;
-                       if (id==='sip') return '☕';
-                       if (id==='fire') return '🔥';
-                       if (id==='shook') return '😱';
-                       if (id==='dead') return '💀';
-                       if (id==='cap') return '🧢';
-                       return '☕';
-                    })
-                    .join('');
-                  return topEmojis + ' ' + Utils.formatNumber(Utils.totalReactions(spill.reactions)) + ' reactions';
-              })()}
-            </div>
-          ` : `
-            <div style="font-size: 0.9rem; font-weight: 500; color: var(--text-tertiary); cursor: pointer; padding-left: 8px;" onclick="Feed.handleReactionTap(event, '${spill.id}')">Be the first to react</div>
-          `}
+
 
           <div class="reaction-picker ${isPickerOpen ? 'open' : ''}" onclick="event.stopPropagation();" style="bottom: 60px; left: 8px;">
             ${REACTIONS.map(r => `
@@ -338,10 +323,17 @@ export const Feed = {
             `).join('')}
           </div>
 
-          <div class="post-more-menu ${isMenuOpen ? 'open' : ''}" onclick="event.stopPropagation();" style="top: 40px; right: 16px; bottom: auto;">
-            <button onclick="event.stopPropagation(); App.navigate('reader', '${spill.id}')">Open Post</button>
-            <button onclick="Feed.toggleSaveSpill(event, '${spill.id}')">${isSaved ? 'Remove Bookmark' : 'Bookmark Post'}</button>
-            <button onclick="Feed.shareSpill(event, '${spill.id}')">Share Post</button>
+          <div class="post-more-menu ${isMenuOpen ? 'open' : ''}" onclick="event.stopPropagation();" style="bottom: 40px; right: 16px; top: auto; transform-origin: bottom right;">
+            <button onclick="Feed.reportSpill(event, '${spill.id}')" ${isReported ? 'disabled' : ''}>
+              <span style="margin-right:8px"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path><line x1="4" y1="22" x2="4" y2="15"></line></svg></span>
+              ${isReported ? 'Reported' : 'Report Post'}
+            </button>
+            ${!options.isOwner ? `
+            <button onclick="Feed.blockSpillAuthor(event, '${spill.authorId}')" style="color:var(--rose)">
+              <span style="margin-right:8px"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line></svg></span>
+              Block User
+            </button>
+            ` : ''}
           </div>
 
           ${options.isOwner ? `
@@ -549,6 +541,12 @@ export const Feed = {
     const user = await Storage.getUser();
     const current = this._getMyReactionId(spillId, user);
     const next = current ? null : 'sip';
+    
+    if (!current && next) {
+      const cardElement = event.target.closest('.spill-card');
+      if (cardElement) this._showHeartAnimation(cardElement);
+    }
+    
     await this.react(spillId, next);
   },
 
@@ -557,7 +555,26 @@ export const Feed = {
 
     this.activeReactionPickerSpillId = null;
     this.activePostMenuSpillId = null;
+    
+    const cardElement = event.target.closest('.spill-card');
+    if (cardElement) this._showHeartAnimation(cardElement);
+    
     await this.react(spillId, reactionId);
+  },
+
+  _showHeartAnimation(cardElement) {
+     const rect = cardElement.getBoundingClientRect();
+     const heart = document.createElement('div');
+     heart.innerHTML = `<svg viewBox="0 0 24 24" fill="#f43f5e" width="120" height="120" style="filter: drop-shadow(0 4px 12px rgba(0,0,0,0.3))"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>`;
+     heart.style.position = 'fixed';
+     heart.style.top = (rect.top + rect.height / 2) + 'px';
+     heart.style.left = (rect.left + rect.width / 2) + 'px';
+     heart.style.transform = 'translate(-50%, -50%) scale(0)';
+     heart.style.zIndex = '9999';
+     heart.style.pointerEvents = 'none';
+     heart.style.animation = 'igHeartPop 1s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards';
+     document.body.appendChild(heart);
+     setTimeout(() => { if (heart.parentNode) heart.remove(); }, 1000);
   },
 
   togglePostMenu(event, spillId) {
@@ -581,7 +598,11 @@ export const Feed = {
     }
 
     const spills = await Storage.getSpills();
-    const spill = window.API && API.isLive ? await API.getSpill(spillId) : spills.find(s => s.id === spillId);
+    let spill = spills.find(s => s.id === spillId);
+    if (!spill && window.API && API.isLive) {
+      const { data } = await API.client.from('spills').select('*').eq('spill_id', spillId).maybeSingle();
+      if (data) spill = { title: data.title, id: data.spill_id };
+    }
     if (!spill) return;
 
     const sheet = document.getElementById('share-bottom-sheet');
@@ -592,18 +613,42 @@ export const Feed = {
        sheet.style.display = 'block';
 
        const systemBtn = document.getElementById('btn-share-system');
+       const whatsappBtn = document.getElementById('btn-share-whatsapp');
+       const twitterBtn = document.getElementById('btn-share-twitter');
+       const nativeBtn = document.getElementById('btn-share-native');
+       
+       const url = window.location.origin + '/?spill=' + spillId;
+       const shareText = `Check out this tea: ${spill.title}`;
+
        if (systemBtn) {
-          systemBtn.onclick = async () => {
-             const url = window.location.origin + '/?spill=' + spillId;
+          systemBtn.onclick = () => {
+             navigator.clipboard.writeText(url);
+             Utils.toast('Link copied to clipboard', 'success');
+             sheet.style.display = 'none';
+          };
+       }
+       
+       if (whatsappBtn) {
+          whatsappBtn.onclick = () => {
+             window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(shareText + ' ' + url)}`, '_blank');
+             sheet.style.display = 'none';
+          };
+       }
+       
+       if (twitterBtn) {
+          twitterBtn.onclick = () => {
+             window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(url)}`, '_blank');
+             sheet.style.display = 'none';
+          };
+       }
+       
+       if (nativeBtn) {
+          nativeBtn.onclick = async () => {
              if (navigator.share) {
-                navigator.share({
-                   title: 'Tea Spill',
-                   text: `Check out this tea: ${spill.title}`,
-                   url: url
-                }).catch(err => { if(window.Utils) Utils.logError(err, 'Share Error'); else console.warn(err); });
+                navigator.share({ title: 'Tea Spill', text: shareText, url: url })
+                .catch(err => { if(window.Utils) Utils.logError(err, 'Share Error'); else console.warn(err); });
              } else {
-                navigator.clipboard.writeText(url);
-                Utils.toast('Link copied to clipboard', 'success');
+                Utils.toast('System share not supported on this device', 'info');
              }
              sheet.style.display = 'none';
           };
@@ -633,19 +678,19 @@ export const Feed = {
        }
 
        if (friends.length === 0) {
-          friendsList.innerHTML = '<div style="text-align:center; padding:20px; color:var(--text-muted);">You have no friends to send this to yet.</div>';
+          friendsList.innerHTML = '<div style="text-align:center; padding:20px; color:var(--text-muted); width: 100%;">You have no friends to send this to yet.</div>';
           return;
        }
 
-       friendsList.innerHTML = friends.map(f => `
-          <div style="display:flex; align-items:center; justify-content:space-between; padding:var(--space-md); background:var(--bg-elevated); border-radius:12px;">
-             <div style="display:flex; align-items:center; gap:var(--space-md);">
-                <div class="avatar-small">${f.aliasEmoji || '👤'}</div>
-                <div style="font-weight:600;">${Utils.escapeHtml(f.alias || 'Tea User')}</div>
+       friendsList.innerHTML = `<div style="display:flex; gap:12px; overflow-x:auto; padding:10px 0; scrollbar-width:none;">` + friends.map(f => `
+          <div style="display:flex; flex-direction:column; align-items:center; gap:8px; min-width:70px; cursor:pointer;" onclick="Feed.sendSpillToFriend(event, '${f.id}', '${spillId}')">
+             <div style="width:60px; height:60px; border-radius:50%; background:var(--bg-card); border:1px solid var(--border-default); display:flex; align-items:center; justify-content:center; font-size:28px; position:relative; box-shadow:var(--shadow-sm);">
+                ${f.aliasEmoji || '👤'}
+                <div style="position:absolute; bottom:-6px; background:var(--primary); color:white; font-size:10px; font-weight:700; padding:2px 8px; border-radius:10px; border:2px solid var(--bg-card); box-shadow:0 2px 4px rgba(0,0,0,0.1);">Send</div>
              </div>
-             <button class="btn btn-primary btn-sm" onclick="Feed.sendSpillInDm('${f.id}', '${spillId}', this)">Send</button>
+             <div style="font-size:11px; font-weight:600; text-align:center; max-width:70px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--text-primary);">${Utils.escapeHtml(f.alias || 'User')}</div>
           </div>
-       `).join('');
+       `).join('') + `</div>`;
     }
   },
 

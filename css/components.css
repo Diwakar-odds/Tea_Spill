@@ -320,6 +320,8 @@ input.input-error:focus-visible {
 /* ─── Spill Card ─── */
 .spill-card {
   background: var(--bg-card);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
   padding: var(--space-xl);
@@ -406,14 +408,15 @@ input.input-error:focus-visible {
 }
 
 .spill-card-title {
-  font-size: var(--font-size-md);
+  font-size: 1.15rem;
   font-weight: 700;
-  margin-bottom: var(--space-sm);
-  line-height: 1.4;
+  margin-bottom: var(--space-xs);
+  line-height: 1.35;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  letter-spacing: -0.01em;
 }
 
 .spill-card-body {
@@ -466,14 +469,32 @@ input.input-error:focus-visible {
 }
 
 .spill-card-footer {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--space-sm);
+  margin-top: var(--space-md);
   padding-top: var(--space-md);
   border-top: 1px solid var(--border-subtle);
   position: relative;
 }
+
+.svg-icon-wrapper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.2s ease, color 0.2s ease;
+}
+
+.svg-icon {
+  width: 22px;
+  height: 22px;
+  stroke: currentColor;
+}
+
+.action-count {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-left: 4px;
+}
+
 .reaction-btn {
   display: flex;
   align-items: center;
@@ -1323,4 +1344,12 @@ input.input-error:focus-visible {
   .explore-categories {
     grid-template-columns: repeat(2, 1fr);
   }
+}
+
+@keyframes igHeartPop {
+  0% { transform: translate(-50%, -50%) scale(0); opacity: 0; }
+  15% { transform: translate(-50%, -50%) scale(1.2); opacity: 1; }
+  30% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+  70% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+  100% { transform: translate(-50%, -50%) scale(0); opacity: 0; }
 }
