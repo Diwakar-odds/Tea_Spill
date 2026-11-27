@@ -451,12 +451,15 @@ export const Feed = {
 
     let cloudReactions = null;
     if (window.API && API.isLive) {
-      const reactionResult = await API.reactToSpill(spillId, nextReactionId, currentReactionId);
-      if (!reactionResult.ok) {
-        if (window.Utils && Utils.logError) Utils.logError(reactionResult.error, 'Feed.reactToSpill');
+      try {
+        const reactionResult = await API.reactToSpill(spillId, nextReactionId, currentReactionId);
+        if (reactionResult && reactionResult.ok) {
+          cloudReactions = reactionResult.reactions;
+        } else {
+          Storage.addToSyncQueue({ type: 'react', spillId, nextReactionId, currentReactionId });
+        }
+      } catch (err) {
         Storage.addToSyncQueue({ type: 'react', spillId, nextReactionId, currentReactionId });
-      } else {
-        cloudReactions = reactionResult.reactions;
       }
     } else {
       Storage.addToSyncQueue({ type: 'react', spillId, nextReactionId, currentReactionId });
@@ -493,8 +496,34 @@ export const Feed = {
     await Storage.saveUser(user);
     await Storage.saveSpills(spills);
 
-    if (document.getElementById('page-feed').classList.contains('active')) {
-      await this._renderSpills();
+    const card = document.querySelector(`.spill-card[data-spill-id="${spillId}"]`);
+    if (card) {
+      const btn = card.querySelector('.reaction-main-btn');
+      if (btn) {
+        const iconSpan = btn.querySelector('.post-action-icon');
+        if (nextReactionId) {
+          btn.classList.add('active');
+          iconSpan.style.color = '#f43f5e';
+          iconSpan.innerHTML = `<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" class="svg-icon"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>`;
+        } else {
+          btn.classList.remove('active');
+          iconSpan.style.color = 'inherit';
+          iconSpan.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="svg-icon"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>`;
+        }
+        
+        let countSpan = btn.querySelector('.action-count');
+        const total = Utils.totalReactions(spill.reactions);
+        if (total > 0) {
+          if (!countSpan) {
+            countSpan = document.createElement('span');
+            countSpan.className = 'action-count';
+            btn.appendChild(countSpan);
+          }
+          countSpan.textContent = Utils.formatNumber(total);
+        } else if (countSpan) {
+          countSpan.remove();
+        }
+      }
     }
     if (typeof App !== 'undefined' && App._updateSidebarProfile) {
       App._updateSidebarProfile();
@@ -503,7 +532,7 @@ export const Feed = {
 
   onReactionPressStart(event, spillId) {
     if (event.type === 'mousedown' && event.button !== 0) return;
-    if (event.type.startsWith('touch') && event.cancelable) event.preventDefault();
+    // Allow standard touch events to bubble so click events fire reliably on mobile
 
     this._longPressTriggered = false;
     this._longPressSpillId = spillId;
@@ -610,7 +639,9 @@ export const Feed = {
     
     if (sheet && friendsList) {
        friendsList.innerHTML = '<div style="text-align:center; padding:20px; color:var(--text-muted);">Loading friends...</div>';
-       sheet.style.display = 'block';
+       sheet.style.display = 'flex';
+       // Slight delay to allow display:flex to apply before transition
+       setTimeout(() => sheet.classList.add('visible'), 10);
 
        const systemBtn = document.getElementById('btn-share-system');
        const whatsappBtn = document.getElementById('btn-share-whatsapp');
@@ -624,21 +655,21 @@ export const Feed = {
           systemBtn.onclick = () => {
              navigator.clipboard.writeText(url);
              Utils.toast('Link copied to clipboard', 'success');
-             sheet.style.display = 'none';
+             Feed.closeShare();
           };
        }
        
        if (whatsappBtn) {
           whatsappBtn.onclick = () => {
              window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(shareText + ' ' + url)}`, '_blank');
-             sheet.style.display = 'none';
+             Feed.closeShare();
           };
        }
        
        if (twitterBtn) {
           twitterBtn.onclick = () => {
              window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(url)}`, '_blank');
-             sheet.style.display = 'none';
+             Feed.closeShare();
           };
        }
        
@@ -650,7 +681,7 @@ export const Feed = {
              } else {
                 Utils.toast('System share not supported on this device', 'info');
              }
-             sheet.style.display = 'none';
+             Feed.closeShare();
           };
        }
 
@@ -691,6 +722,58 @@ export const Feed = {
              <div style="font-size:11px; font-weight:600; text-align:center; max-width:70px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--text-primary);">${Utils.escapeHtml(f.alias || 'User')}</div>
           </div>
        `).join('') + `</div>`;
+    }
+  },
+
+  async _handleDirectShare(spillId, userToShareWith) {
+    try {
+      const shareLink = window.location.origin + '/?spill=' + spillId;
+      const shareText = `☕ I thought you'd like this tea: ${shareLink}`;
+      
+      let chat = null;
+      if (window.API && API.isLive) {
+        chat = await API.getOrCreateDirectChat(userToShareWith.id);
+        if (chat) {
+          await API.sendMessage(chat.id, shareText);
+        }
+      } else {
+        const myUser = await Storage.getUser();
+        chat = {
+          id: 'local_chat_' + userToShareWith.id,
+          participants: [myUser, userToShareWith],
+          type: 'direct',
+          updatedAt: new Date().toISOString()
+        };
+        const msg = {
+          id: 'msg_' + Date.now(),
+          chatId: chat.id,
+          senderId: myUser.id,
+          text: shareText,
+          createdAt: new Date().toISOString()
+        };
+        const chats = await Storage.getChats();
+        const existing = chats.find(c => c.id === chat.id);
+        if (!existing) chats.push(chat);
+        await Storage.saveChats(chats);
+        const messages = JSON.parse(localStorage.getItem('ts_messages') || '[]');
+        messages.push(msg);
+        localStorage.setItem('ts_messages', JSON.stringify(messages));
+      }
+
+      this.closeShare();
+      Utils.toast(`Sent to ${userToShareWith.alias}`, 'success');
+      
+    } catch (err) {
+      console.error('Error sharing spill:', err);
+      Utils.toast('Failed to send spill', 'error');
+    }
+  },
+
+  closeShare() {
+    const sheet = document.getElementById('share-bottom-sheet');
+    if (sheet) {
+      sheet.classList.remove('visible');
+      setTimeout(() => { sheet.style.display = 'none'; }, 300);
     }
   },
 

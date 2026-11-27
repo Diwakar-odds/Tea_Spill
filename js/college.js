@@ -8,10 +8,12 @@
 
 export const College = {
 
-  render() {
+  async render() {
     const page = document.getElementById('page-colleges');
-    const colleges = Storage.getColleges();
-    const spills = Storage.getSpills();
+    if (!page) return;
+
+    const colleges = Storage.getColleges() || [];
+    const spills = (await Storage.getSpills()) || [];
 
     // Top colleges by spill count
     const leaderboard = colleges
@@ -64,7 +66,7 @@ export const College = {
   _collegeCard(college, spills) {
     const spillCount = Utils.collegeSpillCount(spills, college.id);
     return `
-      <div class="college-card" data-college="${college.id}">
+      <div class="college-card" data-college="${college.id}" style="cursor:pointer">
         <div class="college-card-icon">${college.icon}</div>
         <div class="college-card-name">${Utils.escapeHtml(college.name)}</div>
         <div class="college-card-location">${Utils.escapeHtml(college.city)}, ${Utils.escapeHtml(college.state)}</div>
@@ -74,6 +76,19 @@ export const College = {
         </div>
       </div>
     `;
+  },
+
+  _bindCards() {
+    const page = document.getElementById('page-colleges');
+    if (!page) return;
+    page.querySelectorAll('[data-college]').forEach(el => {
+      el.onclick = () => {
+        const id = el.dataset.college;
+        if (id && typeof window.App !== 'undefined') {
+          App.navigate('college-detail', id);
+        }
+      };
+    });
   },
 
   _bindSearch(colleges, spills) {
@@ -91,21 +106,39 @@ export const College = {
         : colleges.slice(0, 50);
 
       const grid = document.getElementById('college-grid');
+      if (!grid) return;
+
       if (filtered.length === 0) {
         grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><div class="empty-state-icon">🔍</div><div class="empty-state-title">No colleges found</div><div class="empty-state-text">Try a different search term or add your college when creating a spill.</div></div>`;
       } else {
         grid.innerHTML = filtered.slice(0, 50).map(c => this._collegeCard(c, spills)).join('');
+        this._bindCards();
       }
     }, 200));
   },
 
-  renderDetail(collegeId) {
-    const college = Utils.getCollege(collegeId);
-    if (!college) return;
-
-    const spills = Storage.getSpills();
-    const collegeSpills = Utils.filterByCollege(spills, collegeId);
+  async renderDetail(collegeId) {
     const page = document.getElementById('page-college-detail');
+    if (!page) return;
+
+    let college = Utils.getCollege(collegeId);
+    if (!college) {
+      const all = Storage.getColleges() || [];
+      college = all.find(c => c.id === collegeId || c.name.toLowerCase() === String(collegeId).toLowerCase());
+    }
+    if (!college) {
+      college = {
+        id: collegeId,
+        name: collegeId,
+        city: 'India',
+        state: '',
+        icon: '🏫',
+        verified: false
+      };
+    }
+
+    const spills = (await Storage.getSpills()) || [];
+    const collegeSpills = Utils.filterByCollege(spills, college.id) || [];
 
     const depts = [...new Set(collegeSpills.map(s => s.department).filter(Boolean))];
     const totalReactions = collegeSpills.reduce((sum, s) => sum + Utils.totalReactions(s.reactions), 0);
@@ -116,7 +149,7 @@ export const College = {
       <div class="college-detail-header">
         <div class="college-detail-icon">${college.icon}</div>
         <h1 class="college-detail-name">${Utils.escapeHtml(college.name)}</h1>
-        <p class="college-detail-location">${Utils.escapeHtml(college.city)}, ${Utils.escapeHtml(college.state)}</p>
+        <p class="college-detail-location">${Utils.escapeHtml(college.city)}${college.state ? ', ' + Utils.escapeHtml(college.state) : ''}</p>
         <div class="college-detail-stats">
           <div class="profile-stat">
             <div class="profile-stat-value">${collegeSpills.length}</div>
@@ -163,8 +196,12 @@ export const College = {
         tab.classList.add('active');
         const dept = tab.dataset.dept;
         const filtered = dept === 'all' ? collegeSpills : collegeSpills.filter(s => s.department === dept);
-        document.getElementById('college-spill-list').innerHTML =
-          filtered.map(s => Feed._spillCard(s)).join('');
+        const list = document.getElementById('college-spill-list');
+        if (list) {
+          list.innerHTML = filtered.length > 0
+            ? filtered.map(s => Feed._spillCard(s)).join('')
+            : `<div class="empty-state"><p style="color:var(--text-tertiary)">No spills for department "${dept}".</p></div>`;
+        }
       });
     }
   }

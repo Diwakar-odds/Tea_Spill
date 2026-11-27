@@ -462,6 +462,11 @@ export const Profile = {
       <div style="padding-top:var(--space-2xl);border-top:1px solid var(--border-subtle)">
         <h2 class="section-title" style="font-size:var(--font-size-lg);margin-bottom:var(--space-lg)">⚙️ Settings</h2>
         <div style="display:flex;flex-direction:column;gap:var(--space-md)">
+          ${(dbProfile?.is_admin || (typeof App !== 'undefined' && App.isAdmin)) ? `
+            <button class="btn btn-ghost" onclick="App.navigate('admin')" style="color:var(--amber); border: 1px solid var(--amber); font-weight:700;">🛡️ Open Admin Panel</button>
+          ` : ''}
+          <button class="btn btn-ghost" onclick="Profile.changeUsername()" style="color:var(--sky); border: 1px solid var(--border-default);">🏷️ Change Username</button>
+          <button class="btn btn-ghost" onclick="API.showChangePasswordModal()" style="color:var(--primary); border: 1px solid var(--border-default);">🔐 Change Password</button>
           <button class="btn btn-ghost" onclick="API.signOut()" style="color:var(--text-secondary); border: 1px solid var(--border-default);">🚪 Sign Out</button>
           <button class="btn btn-ghost" onclick="Profile.clearData()" style="color:var(--rose)">🗑️ Clear All Data</button>
         </div>
@@ -571,6 +576,51 @@ export const Profile = {
 
   rerollIdentity() {
     Utils.toast('Identity reroll has been removed for a consistent profile experience.', 'info');
+  },
+
+  async changeUsername() {
+    const currentName = document.querySelector('.profile-display-name')?.textContent || '';
+    const newName = prompt("Enter a new custom username (or leave blank for a new random one):", currentName);
+    
+    if (newName === null) return; // User cancelled
+    
+    let finalName = newName.trim();
+    if (finalName === '') {
+      finalName = Utils.randomAlias().name;
+    }
+    
+    if (finalName === currentName) return;
+
+    if (window.API && API.isLive) {
+      try {
+        const currentUser = await Storage.getUser();
+        const { error } = await API.client
+          .from('users')
+          .update({ username: finalName })
+          .eq('auth_id', currentUser.id);
+          
+        if (error) {
+          if (error.code === '23505') {
+            Utils.toast('That username is already taken! Try another.', 'error');
+          } else {
+            Utils.toast('Failed to update username.', 'error');
+          }
+          return;
+        }
+        
+        // Update local storage
+        currentUser.alias = finalName;
+        await Storage.saveUser(currentUser, true);
+        
+        Utils.toast('Username changed to ' + finalName, 'success');
+        this.render(currentUser.id);
+      } catch (err) {
+        console.error(err);
+        Utils.toast('An error occurred.', 'error');
+      }
+    } else {
+      Utils.toast('Must be online to change username.', 'error');
+    }
   },
 
   clearData() {

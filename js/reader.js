@@ -54,12 +54,29 @@ export const Reader = {
     }
 
     let cloudComments = [];
-    if (this._useLocalCommentsOnce) {
-      cloudComments = spill.comments || [];
-    } else if (window.API && API.isLive) {
-      cloudComments = await API.fetchComments(spillId);
+    const localComments = spill.comments || [];
+    if (window.API && API.isLive) {
+      try {
+        const remote = await API.fetchComments(spillId);
+        // Merge remote and local comments to ensure user-posted comments never vanish
+        const merged = Array.isArray(remote) ? [...remote] : [];
+        for (const loc of localComments) {
+          const alreadyExists = merged.some(
+            rem => (rem.id && rem.id === loc.id) || (rem.body === loc.body && rem.alias === loc.alias)
+          );
+          if (!alreadyExists) {
+            merged.push(loc);
+          }
+        }
+        cloudComments = merged;
+        spill.comments = merged;
+        await Storage.saveSpills(spills);
+      } catch (err) {
+        console.warn('[Reader] Failed to fetch cloud comments, falling back to local:', err);
+        cloudComments = localComments;
+      }
     } else {
-      cloudComments = spill.comments || [];
+      cloudComments = localComments;
     }
 
     const user = await Storage.getUser();
@@ -251,7 +268,7 @@ export const Reader = {
 
   onReactionPressStart(event) {
     if (event.type === 'mousedown' && event.button !== 0) return;
-    if (event.type.startsWith('touch') && event.cancelable) event.preventDefault();
+    // Allow touch events to bubble so click events trigger reliably on mobile
 
     this._longPressTriggered = false;
     clearTimeout(this._longPressTimer);
@@ -580,16 +597,7 @@ export const Reader = {
 
     Utils.toast('💬 Comment posted!', 'success');
 
-    this._useLocalCommentsOnce = true;
     await this.render(this.currentSpillId);
-
-    const spillId = this.currentSpillId;
-    setTimeout(async () => {
-      if (this.currentSpillId === spillId) {
-        this._useLocalCommentsOnce = false;
-        await this.render(spillId);
-      }
-    }, 2000);
   },
 
   async toggleSave() {

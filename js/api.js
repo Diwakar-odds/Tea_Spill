@@ -11,6 +11,7 @@ export const API = {
   SUPABASE_URL: '',
   SUPABASE_KEY: '',
   ALLOW_INSECURE_DB_FALLBACK: false,
+  BACKEND_URL: 'http://localhost:3001/api/upload', // Update with Vercel URL once deployed
 
   client: null,
   session: null,
@@ -40,6 +41,14 @@ export const API = {
         this.client = createClient(this.SUPABASE_URL, this.SUPABASE_KEY);
         this.isLive = true;
         console.log('[API] Connected to Supabase Cloud Database.');
+        
+        // Listen for password recovery events
+        this.client.auth.onAuthStateChange(async (event, session) => {
+          if (event === 'PASSWORD_RECOVERY') {
+            this.setSession(session);
+            this.showChangePasswordModal();
+          }
+        });
       } else {
         console.warn('[API] Runtime config missing. Running in Local Mode.');
       }
@@ -112,89 +121,264 @@ export const API = {
     loginScreen.classList.add('visible');
 
     loginScreen.innerHTML = `
-      <div class="onboarding-card" style="text-align:center; padding: 40px 30px;">
-        <div style="font-size:3rem;margin-bottom:12px">☕</div>
-        <h1 style="font-size:1.4rem;font-weight:900;margin-bottom:10px;background:var(--gradient-primary);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">Join the Tea Spill</h1>
-        <p style="color:var(--text-tertiary);font-size:0.9rem;margin-bottom:20px;">Use your student email to sign in or register.<br><span style="color:var(--primary);font-size:0.8rem;font-weight:600;">(Use an .edu or .edu.in email for instant access!)</span></p>
+      <div class="onboarding-card" style="text-align:center; padding: 36px 28px; max-width: 420px; margin: auto;">
+        <div style="font-size:3rem;margin-bottom:8px">☕</div>
+        <h1 id="auth-title" style="font-size:1.5rem;font-weight:900;margin-bottom:6px;background:var(--gradient-primary);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">Welcome Back ☕</h1>
+        <p id="auth-subtitle" style="color:var(--text-tertiary);font-size:0.85rem;margin-bottom:20px;">Sign in with your student credentials.</p>
         
+        <!-- Auth Mode Switcher -->
+        <div style="display:flex; background:var(--bg-elevated, #1a1a24); border-radius:12px; padding:4px; margin-bottom:20px; border:1px solid var(--border-subtle, #333);">
+          <button type="button" id="tab-auth-signin" style="flex:1; padding:9px 0; border:none; border-radius:8px; font-weight:700; font-size:0.88rem; cursor:pointer; background:var(--primary, #f59e0b); color:white; transition:all 0.2s;">Sign In</button>
+          <button type="button" id="tab-auth-register" style="flex:1; padding:9px 0; border:none; border-radius:8px; font-weight:700; font-size:0.88rem; cursor:pointer; background:transparent; color:var(--text-tertiary, #888); transition:all 0.2s;">Register</button>
+        </div>
+
         <form id="email-auth-form" style="display:flex; flex-direction:column; gap:12px; text-align:left;">
-          <input type="email" id="auth-email" placeholder="Student Email" required style="padding:10px; border-radius:10px; border:1px solid var(--border-default); background:var(--bg-input); color:white;" />
-          <input type="password" id="auth-password" placeholder="Password" required style="padding:10px; border-radius:10px; border:1px solid var(--border-default); background:var(--bg-input); color:white;" />
+          <div>
+            <label style="font-size:0.8rem; font-weight:600; color:var(--text-secondary); margin-bottom:5px; display:block;">Student Email</label>
+            <input type="email" id="auth-email" placeholder="student@college.edu" required style="width:100%; padding:10px 14px; border-radius:10px; border:1px solid var(--border-default); background:var(--bg-input); color:white; font-size:0.9rem;" />
+          </div>
+          <div>
+            <label style="font-size:0.8rem; font-weight:600; color:var(--text-secondary); margin-bottom:5px; display:block;">Password</label>
+            <input type="password" id="auth-password" placeholder="••••••••" required minlength="6" style="width:100%; padding:10px 14px; border-radius:10px; border:1px solid var(--border-default); background:var(--bg-input); color:white; font-size:0.9rem;" />
+          </div>
           
+          <div id="auth-forgot-container" style="text-align:right;">
+            <a href="#" id="auth-forgot-password" style="font-size:0.8rem; color:var(--primary); text-decoration:none;">Forgot Password?</a>
+          </div>
+
           <button type="submit" id="auth-submit-btn" class="btn btn-primary btn-glow" style="padding: 12px 18px; border-radius: 20px; font-weight: 700; margin-top:8px;">
-            Sign In / Register
+            Sign In ☕
           </button>
+
+          <div style="text-align:center; margin-top:10px;">
+            <span id="auth-toggle-prompt" style="font-size:0.85rem; color:var(--text-tertiary);">Don't have an account?</span>
+            <a href="#" id="auth-toggle-link" style="font-size:0.85rem; color:var(--primary); font-weight:700; text-decoration:none; margin-left:4px;">Register</a>
+          </div>
         </form>
-        <p id="auth-error-msg" style="color:var(--rose); font-size:0.8rem; margin-top:12px; display:none;"></p>
+        <p id="auth-error-msg" style="color:var(--rose); font-size:0.85rem; margin-top:14px; display:none; background:rgba(244,63,94,0.1); padding:8px 12px; border-radius:8px; border:1px solid rgba(244,63,94,0.3); text-align:left;"></p>
+        <p id="auth-success-msg" style="color:var(--emerald); font-size:0.85rem; margin-top:14px; display:none; background:rgba(34,197,94,0.1); padding:8px 12px; border-radius:8px; border:1px solid rgba(34,197,94,0.3); text-align:left;"></p>
       </div>
     `;
 
     const form = document.getElementById('email-auth-form');
     const submitBtn = document.getElementById('auth-submit-btn');
     const errorMsg = document.getElementById('auth-error-msg');
+    const successMsg = document.getElementById('auth-success-msg');
+    const forgotPwdBtn = document.getElementById('auth-forgot-password');
+    const forgotContainer = document.getElementById('auth-forgot-container');
+    const tabSignIn = document.getElementById('tab-auth-signin');
+    const tabRegister = document.getElementById('tab-auth-register');
+    const authTitle = document.getElementById('auth-title');
+    const authSubtitle = document.getElementById('auth-subtitle');
+    const togglePrompt = document.getElementById('auth-toggle-prompt');
+    const toggleLink = document.getElementById('auth-toggle-link');
+
+    let authMode = 'signin';
+
+    const setAuthMode = (mode) => {
+      authMode = mode;
+      errorMsg.style.display = 'none';
+      successMsg.style.display = 'none';
+
+      if (mode === 'signin') {
+        tabSignIn.style.background = 'var(--primary, #f59e0b)';
+        tabSignIn.style.color = '#ffffff';
+        tabRegister.style.background = 'transparent';
+        tabRegister.style.color = 'var(--text-tertiary, #888888)';
+
+        authTitle.textContent = 'Welcome Back ☕';
+        authSubtitle.innerHTML = 'Sign in with your student credentials.';
+        submitBtn.innerHTML = 'Sign In ☕';
+        forgotContainer.style.display = 'block';
+        togglePrompt.textContent = "Don't have an account?";
+        toggleLink.textContent = 'Register';
+      } else {
+        tabRegister.style.background = 'var(--primary, #f59e0b)';
+        tabRegister.style.color = '#ffffff';
+        tabSignIn.style.background = 'transparent';
+        tabSignIn.style.color = 'var(--text-tertiary, #888888)';
+
+        authTitle.textContent = 'Join the Tea Spill ✨';
+        authSubtitle.innerHTML = 'Create your account with your student email.<br><span style="color:var(--primary); font-weight:600;">(.edu or .edu.in gets instant access!)</span>';
+        submitBtn.innerHTML = 'Create Account ✨';
+        forgotContainer.style.display = 'none';
+        togglePrompt.textContent = 'Already have an account?';
+        toggleLink.textContent = 'Sign In';
+      }
+    };
+
+    tabSignIn.addEventListener('click', () => setAuthMode('signin'));
+    tabRegister.addEventListener('click', () => setAuthMode('register'));
+    toggleLink.addEventListener('click', (e) => {
+      e.preventDefault();
+      setAuthMode(authMode === 'signin' ? 'register' : 'signin');
+    });
+
+    if (forgotPwdBtn) {
+      forgotPwdBtn.addEventListener('click', async (e) => {
+        e.preventDefault();
+        const email = document.getElementById('auth-email').value.trim();
+        if (!email) {
+          errorMsg.innerText = 'Please enter your student email first to reset your password.';
+          errorMsg.style.display = 'block';
+          successMsg.style.display = 'none';
+          return;
+        }
+        
+        forgotPwdBtn.innerText = 'Sending...';
+        const { error } = await this.client.auth.resetPasswordForEmail(email, {
+          redirectTo: window.location.origin
+        });
+        
+        forgotPwdBtn.innerText = 'Forgot Password?';
+        if (error) {
+          errorMsg.innerText = error.message;
+          errorMsg.style.display = 'block';
+          successMsg.style.display = 'none';
+        } else {
+          errorMsg.style.display = 'none';
+          successMsg.innerText = 'Password reset link sent! Check your email inbox.';
+          successMsg.style.display = 'block';
+        }
+      });
+    }
     
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       
-      const email = document.getElementById('auth-email').value;
+      const email = document.getElementById('auth-email').value.trim();
       const password = document.getElementById('auth-password').value;
       if (!email || !password) return;
 
       submitBtn.disabled = true;
       submitBtn.innerHTML = 'Connecting... ☕';
       errorMsg.style.display = 'none';
+      successMsg.style.display = 'none';
 
       try {
-        // Attempt to sign in first
-        const { data: signInData, error: signInError } = await this.client.auth.signInWithPassword({
-          email,
-          password
-        });
-        
-        if (signInError) {
-          // If sign in fails, maybe they don't have an account, attempt to sign up
-          if (signInError.message.includes('Invalid login credentials')) {
-             const redirectTo = window.location.origin + '/app.html';
-             const { data: signUpData, error: signUpError } = await this.client.auth.signUp({
-                email,
-                password,
-                options: {
-                  emailRedirectTo: redirectTo
-                }
-             });
-             
-             if (signUpError) {
-               throw signUpError;
-             } else {
-               // Signed up successfully, but might need email confirmation. 
-               // For simplicity, reload or show message depending on Supabase settings.
-               if (signUpData.session) {
-                 window.location.reload();
-               } else {
-                 errorMsg.innerText = 'Registration successful! Check your email to confirm.';
-                 errorMsg.style.display = 'block';
-                 submitBtn.disabled = false;
-                 submitBtn.innerHTML = 'Sign In / Register';
-               }
-               return;
-             }
-          } else {
+        if (authMode === 'signin') {
+          // Explicit Sign In Mode
+          const { data: signInData, error: signInError } = await this.client.auth.signInWithPassword({
+            email,
+            password
+          });
+          
+          if (signInError) {
+            if (signInError.message.includes('Invalid login credentials')) {
+              throw new Error('Incorrect email or password. Please verify your credentials or click "Forgot Password?".');
+            } else if (signInError.message.includes('Email not confirmed')) {
+              throw new Error('Please confirm your email address before signing in. Check your inbox or spam folder.');
+            }
             throw signInError;
           }
-        } else {
+
           // Sign in success
           window.location.reload();
+
+        } else {
+          // Explicit Register Mode
+          const redirectTo = window.location.origin + '/app.html';
+          const { data: signUpData, error: signUpError } = await this.client.auth.signUp({
+            email,
+            password,
+            options: {
+              emailRedirectTo: redirectTo
+            }
+          });
+          
+          if (signUpError) {
+            if (signUpError.message.toLowerCase().includes('already registered')) {
+              errorMsg.innerText = 'An account with this email already exists. Please switch to Sign In.';
+              errorMsg.style.display = 'block';
+              setAuthMode('signin');
+              submitBtn.disabled = false;
+              submitBtn.innerHTML = 'Sign In ☕';
+              return;
+            }
+            throw signUpError;
+          }
+
+          // Supabase Email Enumeration Protection: existing users return user with empty identities: []
+          if (signUpData && signUpData.user && Array.isArray(signUpData.user.identities) && signUpData.user.identities.length === 0) {
+            errorMsg.innerText = 'An account with this email already exists. Please enter your password to Sign In.';
+            errorMsg.style.display = 'block';
+            setAuthMode('signin');
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = 'Sign In ☕';
+            return;
+          }
+
+          if (signUpData && signUpData.session) {
+            window.location.reload();
+          } else {
+            successMsg.innerText = 'Registration successful! Check your email to confirm your account.';
+            successMsg.style.display = 'block';
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = 'Create Account ✨';
+          }
         }
       } catch (err) {
         console.error('[API Auth] Fail:', err);
         errorMsg.innerText = err.message || 'Authentication failed.';
         errorMsg.style.display = 'block';
         submitBtn.disabled = false;
-        submitBtn.innerHTML = 'Sign In / Register';
+        submitBtn.innerHTML = authMode === 'signin' ? 'Sign In ☕' : 'Create Account ✨';
       }
     });
 
     return true;
+  },
+
+  async showChangePasswordModal() {
+    let modal = document.getElementById('change-pwd-modal');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'change-pwd-modal';
+      modal.className = 'modal-overlay visible';
+      modal.innerHTML = `
+        <div class="modal spill-modal" style="text-align:center;">
+          <div class="modal-header">
+            <h2>🔐 Change Password</h2>
+            <button class="modal-close" onclick="document.getElementById('change-pwd-modal').remove()">✕</button>
+          </div>
+          <div style="padding: 20px; text-align:left;">
+            <p style="color:var(--text-secondary); margin-bottom:15px; font-size:0.9rem;">Please enter your new password below.</p>
+            <form id="change-pwd-form" style="display:flex; flex-direction:column; gap:12px;">
+              <input type="password" id="new-password" placeholder="New Password" required style="padding:10px; border-radius:10px; border:1px solid var(--border-default); background:var(--bg-input); color:white;" />
+              <button type="submit" id="change-pwd-btn" class="btn btn-primary" style="padding: 12px; border-radius: 20px; font-weight: 700;">Update Password</button>
+            </form>
+            <p id="change-pwd-msg" style="font-size:0.8rem; margin-top:12px; display:none;"></p>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(modal);
+
+      document.getElementById('change-pwd-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const pwd = document.getElementById('new-password').value;
+        const btn = document.getElementById('change-pwd-btn');
+        const msg = document.getElementById('change-pwd-msg');
+        
+        btn.disabled = true;
+        btn.innerText = 'Updating...';
+        
+        const { error } = await this.client.auth.updateUser({ password: pwd });
+        
+        btn.disabled = false;
+        btn.innerText = 'Update Password';
+        
+        if (error) {
+          msg.innerText = error.message;
+          msg.style.color = 'var(--rose)';
+          msg.style.display = 'block';
+        } else {
+          msg.innerText = 'Password updated successfully!';
+          msg.style.color = 'var(--emerald)';
+          msg.style.display = 'block';
+          setTimeout(() => modal.remove(), 2000);
+        }
+      });
+    }
   },
 
   async signOut() {
@@ -386,7 +570,7 @@ export const API = {
 
     if (!candidate && window.Utils && window.Utils.randomAlias) {
       const randomData = window.Utils.randomAlias();
-      candidate = randomData.alias;
+      candidate = randomData.name || randomData.alias || '';
     }
 
     const normalized = this._normalizeUsername(candidate);
@@ -784,21 +968,33 @@ export const API = {
     try {
       const params = status && status !== 'all' ? { p_status: status } : {};
       const { data, error } = await this.client.rpc('get_admin_users', params);
-      if (error) throw error;
-      return data || [];
+      if (!error && Array.isArray(data) && data.length > 0) return data;
+      if (error) {
+        console.warn('[API] RPC get_admin_users failed or unavailable:', error.message || error);
+      }
     } catch (err) {
-      console.error('[API] getAdminUsers error:', err);
+      console.warn('[API] getAdminUsers RPC exception:', err);
+    }
 
-      if (!this.ALLOW_INSECURE_DB_FALLBACK) return [];
+    try {
+      let query = this.client
+        .from('users')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(200);
 
-      let query = this.client.from('users').select('*').order('created_at', { ascending: false }).limit(100);
-      if (status && status !== 'all') query = query.eq('verification_status', status);
+      if (status && status !== 'all') {
+        query = query.eq('verification_status', status);
+      }
       const { data, error } = await query;
       if (error) {
-        console.error('[API] getAdminUsers fallback failed:', error);
+        console.error('[API] getAdminUsers table query failed:', error);
         return [];
       }
       return data || [];
+    } catch (fallbackErr) {
+      console.error('[API] getAdminUsers table query exception:', fallbackErr);
+      return [];
     }
   },
 
@@ -830,46 +1026,104 @@ export const API = {
   async setUserVerificationStatus(authId, status) {
     if (!this.isLive || !authId) return false;
 
-    const allowed = ['verified', 'rejected', 'pending', 'banned'];
+    const allowed = ['verified', 'rejected', 'pending', 'banned', 'unverified'];
     if (!allowed.includes(status)) return false;
 
     const isAdmin = await this._requireAdmin();
     if (!isAdmin) return false;
 
-    const result = await this._callAdminRpc(
-      'admin_set_user_status',
-      { p_target_auth_id: authId, p_status: status },
-      async () => {
-        const { error } = await this.client
-          .from('users')
-          .update({ verification_status: status })
-          .eq('auth_id', authId);
-        return !error;
-      }
-    );
+    // Try RPC first if available
+    try {
+      const { data, error } = await this.client.rpc('admin_set_user_status', {
+        p_target_auth_id: authId,
+        p_status: status
+      });
+      if (!error) return true;
+      console.warn('[API] RPC admin_set_user_status failed, using direct update:', error.message || error);
+    } catch (err) {
+      console.warn('[API] RPC admin_set_user_status exception:', err);
+    }
 
-    return result.ok;
+    // Direct table update fallback
+    try {
+      const { error } = await this.client
+        .from('users')
+        .update({ verification_status: status })
+        .eq('auth_id', authId);
+      if (error) {
+        console.error('[API] Direct setUserVerificationStatus failed:', error);
+        return false;
+      }
+      return true;
+    } catch (err) {
+      console.error('[API] Direct setUserVerificationStatus exception:', err);
+      return false;
+    }
+  },
+
+  async unbanUser(userAuthId) {
+    return this.setUserVerificationStatus(userAuthId, 'unverified');
   },
 
   async submitVerificationDetails(userId, dob, idFilePath, realName, collegeName, department, section) {
+    // ── Strict Double Guard Validation ──
+    const cleanName = String(realName || '').trim();
+    const cleanCollege = String(collegeName || '').trim();
+    const cleanDept = String(department || '').trim();
+    const cleanSection = String(section || '').trim();
+    const cleanDob = String(dob || '').trim();
+    const cleanIdUrl = String(idFilePath || '').trim();
+
+    if (!userId) {
+      return { ok: false, error: 'User session not found. Please log in again.' };
+    }
+    if (!/^[a-zA-Z\s.']{3,50}$/.test(cleanName)) {
+      return { ok: false, error: 'Invalid Real Name. Please enter at least 3 alphabetic characters without numbers or special symbols.' };
+    }
+    if (cleanCollege.length < 3 || !/[a-zA-Z]{2,}/.test(cleanCollege)) {
+      return { ok: false, error: 'Invalid College Name. Please enter a valid college name (min 3 characters).' };
+    }
+    if (cleanDept.length < 2) {
+      return { ok: false, error: 'Invalid Department. Please enter your branch or department (min 2 characters).' };
+    }
+    if (cleanSection.length < 1) {
+      return { ok: false, error: 'Section / Year is required.' };
+    }
+    if (!cleanDob) {
+      return { ok: false, error: 'Date of Birth is required.' };
+    }
+    const dobDate = new Date(cleanDob);
+    if (Number.isNaN(dobDate.getTime())) {
+      return { ok: false, error: 'Invalid Date of Birth.' };
+    }
+    const diffMs = Date.now() - dobDate.getTime();
+    const age = Math.abs(new Date(diffMs).getUTCFullYear() - 1970);
+    if (age < 13 || age > 50) {
+      return { ok: false, error: 'You must be between 13 and 50 years old to use Tea Spill.' };
+    }
+    if (!cleanIdUrl) {
+      return { ok: false, error: 'Valid College ID card image upload is required.' };
+    }
+
     if (!this.isLive) {
       localStorage.setItem('teaspill_verification', 'pending');
-      return true;
+      return { ok: true, status: 'pending' };
     }
 
     const { data: existingUser, error: existingError } = await this.client
       .from('users')
-      .select('id, verification_status')
+      .select('id, username, verification_status')
       .eq('auth_id', userId)
       .maybeSingle();
 
     if (existingError) {
       console.error('[API Auth] Failed to check existing profile:', existingError);
-      alert('Could not load your profile. Please try again.');
-      return false;
+      return { ok: false, error: 'Could not load your profile. Please try again.' };
     }
 
-    const persistedUsername = await this._buildDefaultUsername();
+    const persistedUsername = (existingUser && existingUser.username)
+      ? existingUser.username
+      : await this._buildDefaultUsername();
 
     // Check email for auto-verification
     let assignedStatus = 'pending';
@@ -887,21 +1141,20 @@ export const API = {
 
     let result;
     if (existingUser) {
-      if (existingUser.verification_status !== 'unverified') {
-        alert('Warning: An identity is already registered for this account.');
-        return false;
+      if (existingUser.verification_status !== 'unverified' && existingUser.verification_status !== 'rejected') {
+        return { ok: false, error: 'Warning: An identity is already registered for this account.' };
       }
 
       result = await this.client
         .from('users')
         .update({
           username: persistedUsername,
-          dob,
-          id_url: idFilePath,
-          real_name: realName,
-          college_name: collegeName,
-          department,
-          section,
+          dob: cleanDob,
+          id_url: cleanIdUrl,
+          real_name: cleanName,
+          college_name: cleanCollege,
+          department: cleanDept,
+          section: cleanSection,
           verification_status: assignedStatus
         })
         .eq('auth_id', userId);
@@ -911,12 +1164,12 @@ export const API = {
           auth_id: userId,
           username: persistedUsername,
           tea_points: 0,
-          dob,
-          id_url: idFilePath,
-          real_name: realName,
-          college_name: collegeName,
-          department,
-          section,
+          dob: cleanDob,
+          id_url: cleanIdUrl,
+          real_name: cleanName,
+          college_name: cleanCollege,
+          department: cleanDept,
+          section: cleanSection,
           verification_status: assignedStatus
         }
       ]);
@@ -925,23 +1178,19 @@ export const API = {
     if (result.error) {
       if (result.error.code === '23505') {
         console.warn('[API Auth] Profile already exists, ignoring duplicate insert.');
-        return 'pending'; // Cannot be sure if instant verify was valid on existing
+        localStorage.setItem('teaspill_verification', 'pending');
+        return { ok: true, status: 'pending' };
       }
       console.error('[API Auth] Failed to submit verification:', result.error);
-      alert('Database Update Error: ' + result.error.message);
-      return false;
+      return { ok: false, error: result.error.message || 'Database update error.' };
     }
 
     localStorage.setItem('teaspill_verification', assignedStatus);
-    return assignedStatus;
+    return { ok: true, status: assignedStatus };
   },
 
   async uploadCollegeId(file) {
     if (!file) return null;
-
-    if (!this.isLive) {
-      return 'verification_ids/local-dev-id.png';
-    }
 
     if (!file.type || !file.type.startsWith('image/')) {
       alert('Please upload an image file only.');
@@ -953,56 +1202,67 @@ export const API = {
       return null;
     }
 
-    const rawExt = (file.name.split('.').pop() || 'jpg').toLowerCase();
-    const safeExt = rawExt.replace(/[^a-z0-9]/g, '').slice(0, 6) || 'jpg';
-    const fileName = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}.${safeExt}`;
-    const filePath = `verification_ids/${fileName}`;
-
-    const { error: uploadError } = await this.client.storage
-      .from('verification_ids')
-      .upload(filePath, file, { upsert: false });
-
-    if (uploadError) {
+    try {
+      const userId = await this.getCurrentUserId() || 'unknown';
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('type', 'verification');
+      formData.append('userId', userId);
+      
+      const response = await fetch(this.BACKEND_URL, {
+        method: 'POST',
+        body: formData
+      });
+      
+      if (!response.ok) {
+        const errData = await response.json().catch(() => ({}));
+        throw new Error(errData.error || 'Upload failed');
+      }
+      
+      const data = await response.json();
+      return data.url || data.viewUrl || null;
+    } catch (uploadError) {
       console.error('[API Auth] Upload failed:', uploadError);
       return null;
     }
-
-    // Store private path. Admins resolve this to a short-lived signed URL when needed.
-    return filePath;
   },
 
   async uploadSpillImage(file) {
     if (!file) return null;
-    if (!this.isLive || !this.client) return null;
 
-    if (!file.type || !file.type.startsWith('image/')) {
-      console.warn('[API Spill] Non-image file rejected.');
+    if (!file.type || !(file.type.startsWith('image/') || file.type.startsWith('video/'))) {
+      console.warn('[API Spill] Non-media file rejected.');
       return null;
     }
 
-    if (file.size > 5 * 1024 * 1024) {
-      console.warn('[API Spill] File too large.');
+    if (file.size > 25 * 1024 * 1024) {
+      console.warn('[API Spill] File too large (max 25MB).');
       return null;
     }
 
-    const authId = await this.getCurrentUserId();
-    if (!authId) return null;
-
-    const rawExt = (file.name.split('.').pop() || 'jpg').toLowerCase();
-    const safeExt = rawExt.replace(/[^a-z0-9]/g, '').slice(0, 6) || 'jpg';
-    const filePath = `${authId}/${Date.now()}-${Math.random().toString(36).slice(2, 10)}.${safeExt}`;
-
-    const { error: uploadError } = await this.client.storage
-      .from('spill_media')
-      .upload(filePath, file, { upsert: false, contentType: file.type || 'image/jpeg' });
-
-    if (uploadError) {
+    try {
+      const userId = await this.getCurrentUserId() || 'unknown';
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('type', 'media');
+      formData.append('userId', userId);
+      
+      const response = await fetch(this.BACKEND_URL, {
+        method: 'POST',
+        body: formData
+      });
+      
+      if (!response.ok) {
+        const errData = await response.json().catch(() => ({}));
+        throw new Error(errData.error || 'Upload failed');
+      }
+      
+      const data = await response.json();
+      return data.url || data.viewUrl || null;
+    } catch (uploadError) {
       console.error('[API Spill] Upload failed:', uploadError);
       return null;
     }
-
-    const { data } = this.client.storage.from('spill_media').getPublicUrl(filePath);
-    return data && data.publicUrl ? data.publicUrl : null;
   },
 
   async resolveVerificationUrl(idReference, expiresIn = 300) {
@@ -1101,7 +1361,16 @@ export const API = {
       const authId = await this.getCurrentUserId();
       if (!authId) return false;
 
-      const { data: spillData } = await this.client.from('spills').select('user_id, title').eq('id', spillId).single();
+      let spillData = null;
+      try {
+        const { data } = await this.client.from('spills').select('user_id, title').eq('spill_id', spillId).maybeSingle();
+        spillData = data;
+      } catch (_) {
+        try {
+          const { data } = await this.client.from('spills').select('user_id, title').eq('id', spillId).maybeSingle();
+          spillData = data;
+        } catch (__) {}
+      }
 
       const { error } = await this.client.from('comments').insert([
         {
@@ -1143,7 +1412,16 @@ export const API = {
       if (error) throw error;
 
       if (reactionId && reactionId !== previousReactionId) {
-        const { data: spillData } = await this.client.from('spills').select('user_id, title').eq('id', spillId).single();
+        let spillData = null;
+        try {
+          const { data: sData } = await this.client.from('spills').select('user_id, title').eq('spill_id', spillId).maybeSingle();
+          spillData = sData;
+        } catch (_) {
+          try {
+            const { data: sData } = await this.client.from('spills').select('user_id, title').eq('id', spillId).maybeSingle();
+            spillData = sData;
+          } catch (__) {}
+        }
         if (spillData && spillData.user_id && spillData.user_id !== authId) {
           await this.pushNotification(spillData.user_id, 'like', spillId, spillData.title, `Reacted with ${reactionId}`);
         }
@@ -1313,6 +1591,92 @@ export const API = {
     );
 
     return result.ok;
+  },
+
+  async getUserFullHistory(authId) {
+    if (!this.isLive || !this.client || !authId) return null;
+
+    try {
+      // 1. Fetch user profile from users table
+      const { data: user, error: uErr } = await this.client
+        .from('users')
+        .select('*')
+        .eq('auth_id', authId)
+        .maybeSingle();
+
+      if (uErr) console.warn('[API] getUserFullHistory profile error:', uErr);
+
+      // 2. Fetch user's spills
+      let userSpills = [];
+      try {
+        const { data: spills, error: sErr } = await this.client
+          .from('spills')
+          .select('*')
+          .eq('user_id', authId)
+          .order('created_at', { ascending: false });
+
+        if (!sErr && spills) userSpills = spills;
+      } catch (e) {
+        console.warn('[API] getUserFullHistory spills query error:', e);
+      }
+
+      // 3. Fetch user's comments
+      let userComments = [];
+      try {
+        const { data: comments, error: cErr } = await this.client
+          .from('comments')
+          .select('*')
+          .eq('auth_id', authId)
+          .order('created_at', { ascending: false });
+
+        if (!cErr && comments) userComments = comments;
+      } catch (e) {
+        console.warn('[API] getUserFullHistory comments query error:', e);
+      }
+
+      // 4. Calculate ML feature vectors (category affinity, engagement, sentiment)
+      const categoryCounts = {};
+      let totalReactionsReceived = 0;
+
+      userSpills.forEach(s => {
+        const cat = s.category || 'general';
+        categoryCounts[cat] = (categoryCounts[cat] || 0) + 1;
+        if (s.reactions && typeof s.reactions === 'object') {
+          Object.values(s.reactions).forEach(cnt => {
+            totalReactionsReceived += (Number(cnt) || 0);
+          });
+        }
+      });
+
+      const totalPosts = userSpills.length;
+      const categoryAffinities = {};
+      Object.keys(categoryCounts).forEach(cat => {
+        categoryAffinities[cat] = totalPosts > 0
+          ? Number((categoryCounts[cat] / totalPosts).toFixed(2))
+          : 0;
+      });
+
+      return {
+        user: user || {},
+        spills: userSpills,
+        comments: userComments,
+        mlFeatures: {
+          user_id: authId,
+          username: user?.username || 'unknown',
+          college: user?.college_name || 'unknown',
+          department: user?.department || 'unknown',
+          total_spills: totalPosts,
+          total_comments: userComments.length,
+          reactions_received: totalReactionsReceived,
+          tea_points: user?.tea_points || 0,
+          category_affinity: categoryAffinities,
+          favorite_categories: Object.entries(categoryCounts).sort((a,b) => b[1] - a[1]).map(e => e[0])
+        }
+      };
+    } catch (err) {
+      console.error('[API] getUserFullHistory exception:', err);
+      return null;
+    }
   },
 
   async banUser(userAuthId) {

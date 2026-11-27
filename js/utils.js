@@ -25,7 +25,7 @@ export const Utils = {
     const adj = ALIASES_ADJECTIVES[Math.floor(Math.random() * ALIASES_ADJECTIVES.length)];
     const noun = ALIASES_NOUNS[Math.floor(Math.random() * ALIASES_NOUNS.length)];
     const emoji = ALIAS_EMOJIS[Math.floor(Math.random() * ALIAS_EMOJIS.length)];
-    return { name: `${adj} ${noun}`, emoji };
+    return { name: `${adj}_${noun}`, emoji };
   },
 
   /**
@@ -154,14 +154,16 @@ export const Utils = {
 
   /** Filter spills by category. */
   filterByCategory(spills, category) {
+    if (!Array.isArray(spills)) return [];
     if (!category || category === 'all') return spills;
-    return spills.filter(s => s.category === category);
+    return spills.filter(s => s && s.category === category);
   },
 
   /** Filter spills by college. */
   filterByCollege(spills, collegeId) {
+    if (!Array.isArray(spills)) return [];
     if (!collegeId) return spills;
-    return spills.filter(s => s.collegeId === collegeId);
+    return spills.filter(s => s && (s.collegeId === collegeId || s.college === collegeId));
   },
 
   /**
@@ -238,12 +240,14 @@ export const Utils = {
 
   /** Count spills for a given category. */
   categoryCount(spills, categoryId) {
-    return spills.filter(s => s.category === categoryId).length;
+    if (!Array.isArray(spills)) return 0;
+    return spills.filter(s => s && s.category === categoryId).length;
   },
 
   /** Count spills for a given college. */
   collegeSpillCount(spills, collegeId) {
-    return spills.filter(s => s.collegeId === collegeId).length;
+    if (!Array.isArray(spills)) return 0;
+    return spills.filter(s => s && (s.collegeId === collegeId || s.college === collegeId)).length;
   },
 
   debounce(fn, ms) {

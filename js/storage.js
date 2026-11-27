@@ -808,27 +808,21 @@ export const Storage = {
   async getPages()    { 
     if (!this._pagesCache) {
       const stored = await this.get('pages') || [];
-      const isDev = typeof process !== 'undefined' && process.env && process.env.NODE_ENV !== 'production';
-      const shouldInjectMock = isDev || (window.API && window.API.isLive === false);
-      this._pagesCache = stored.length ? stored : (shouldInjectMock ? [...MOCK_PAGES] : []);
+      this._pagesCache = stored.length ? stored : [...MOCK_PAGES];
     }
     return this._pagesCache; 
   },
   async getGroups()   { 
     if (!this._groupsCache) {
       const stored = await this.get('groups') || [];
-      const isDev = typeof process !== 'undefined' && process.env && process.env.NODE_ENV !== 'production';
-      const shouldInjectMock = isDev || (window.API && window.API.isLive === false);
-      this._groupsCache = stored.length ? stored : (shouldInjectMock ? [...MOCK_GROUPS] : []);
+      this._groupsCache = stored.length ? stored : [...MOCK_GROUPS];
     }
     return this._groupsCache; 
   },
   async getChannels() { 
     if (!this._channelsCache) {
       const stored = await this.get('channels') || [];
-      const isDev = typeof process !== 'undefined' && process.env && process.env.NODE_ENV !== 'production';
-      const shouldInjectMock = isDev || (window.API && window.API.isLive === false);
-      this._channelsCache = stored.length ? stored : (shouldInjectMock ? [...MOCK_CHANNELS] : []);
+      this._channelsCache = stored.length ? stored : [...MOCK_CHANNELS];
     }
     return this._channelsCache; 
   },

@@ -60,7 +60,9 @@
         <!-- College Info -->
         <div style="margin-bottom:20px">
           <label style="display:block;font-size:0.85rem;font-weight:600;color:var(--text-secondary);margin-bottom:8px">College / University Name</label>
-          <input type="text" id="onboarding-college" placeholder="e.g. VIT Vellore" style="width:100%;padding:10px 16px;background:var(--bg-input);border:1px solid var(--border-default);border-radius:var(--radius-md);color:var(--text-primary);font-size:0.9rem" required />
+          <input type="text" id="onboarding-college" list="colleges-datalist" placeholder="e.g. VIT Vellore" style="width:100%;padding:10px 16px;background:var(--bg-input);border:1px solid var(--border-default);border-radius:var(--radius-md);color:var(--text-primary);font-size:0.9rem" required autocomplete="off" />
+          <datalist id="colleges-datalist"></datalist>
+          <p style="color:var(--text-tertiary);font-size:0.75rem;margin-top:4px;">Type to search 350+ campuses, or enter your own college if unlisted.</p>
         </div>
         
         <div style="display:flex; gap:16px; margin-bottom:24px">
@@ -70,7 +72,7 @@
           </div>
           <div style="flex:1">
             <label style="display:block;font-size:0.85rem;font-weight:600;color:var(--text-secondary);margin-bottom:8px">Section / Year</label>
-            <input type="text" id="onboarding-section" placeholder="e.g. 2nd Year" style="width:100%;padding:10px 16px;background:var(--bg-input);border:1px solid var(--border-default);border-radius:var(--radius-md);color:var(--text-primary);font-size:0.9rem" />
+            <input type="text" id="onboarding-section" placeholder="e.g. 2nd Year" style="width:100%;padding:10px 16px;background:var(--bg-input);border:1px solid var(--border-default);border-radius:var(--radius-md);color:var(--text-primary);font-size:0.9rem" required />
           </div>
         </div>
 
@@ -78,7 +80,7 @@
         <div style="margin-bottom:24px">
           <label for="onboarding-dob" style="display:block;font-size:0.85rem;font-weight:600;color:var(--text-secondary);margin-bottom:10px">Date of Birth</label>
           <input type="date" id="onboarding-dob" aria-describedby="dob-error" style="width:100%;padding:12px 16px;background:var(--bg-input);border:1px solid var(--border-default);border-radius:var(--radius-md);color:var(--text-primary);font-size:0.9rem" required />
-          <p id="dob-error" style="color:var(--rose);font-size:0.8rem;margin-top:6px;display:none;">You must be 13 or older to use Tea Spill.</p>
+          <p id="dob-error" style="color:var(--rose);font-size:0.8rem;margin-top:6px;display:none;">You must be between 13 and 50 years old to use Tea Spill.</p>
         </div>
 
         <!-- Student ID Upload -->
@@ -88,6 +90,9 @@
           <p style="color:var(--text-muted);font-size:0.75rem;margin-top:6px;">Your ID is stored securely, used only for verification review, and access is restricted to admins.</p>
           <p style="color:var(--sky);font-size:0.75rem;margin-top:6px;font-weight:600;">✨ Tip: If you signed up with a .edu or .edu.in email, you'll be verified instantly!</p>
         </div>
+
+        <!-- Error Feedback Banner -->
+        <div id="onboarding-error-banner" style="color:var(--rose);font-size:0.85rem;margin-bottom:14px;padding:10px 14px;background:rgba(255,68,68,0.1);border:1px solid rgba(255,68,68,0.25);border-radius:var(--radius-md);display:none;line-height:1.4;"></div>
 
         <button id="onboarding-submit-verification" class="btn btn-primary btn-glow" style="width:100%;padding:14px 0;font-size:1rem" disabled>
           Submit for Verification →
@@ -131,7 +136,7 @@
         <span class="nav-icon">💬</span><span class="nav-label">Messages</span>
       </a></li>
       <li id="admin-nav-item" style="display:none;"><a href="#" data-navigate="admin" class="nav-link" id="nav-admin">
-        <span class="nav-icon" style="filter:grayscale(0)">🛡️</span><span class="nav-label" style="color:var(--amber);font-weight:700">Verification</span>
+        <span class="nav-icon" style="filter:grayscale(0)">🛡️</span><span class="nav-label" style="color:var(--amber);font-weight:700">Admin Panel</span>
       </a></li>
     </ul>
     <div class="sidebar-footer">
@@ -269,7 +274,7 @@
 
   <!-- ═══════════ SHARE BOTTOM SHEET ═══════════ -->
   <!-- ═══════════ SHARE BOTTOM SHEET ═══════════ -->
-  <div id="share-bottom-sheet" class="bottom-sheet-overlay" style="display:none; z-index:90;" onclick="this.style.display='none'">
+  <div id="share-bottom-sheet" class="bottom-sheet-overlay" style="display:none; z-index:90;" onclick="if(typeof Feed !== 'undefined') Feed.closeShare(); else this.style.display='none';">
     <div class="bottom-sheet ig-share-sheet" style="padding-bottom:calc(env(safe-area-inset-bottom, 0px) + var(--space-xl)); background: var(--bg-card); border-radius: 24px 24px 0 0;" onclick="event.stopPropagation()">
       <div class="bottom-sheet-drag" style="width: 40px; height: 4px; background: var(--border-strong); border-radius: 4px; margin: 12px auto 20px;"></div>
       

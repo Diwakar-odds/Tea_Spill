@@ -23,6 +23,14 @@ android/captures/
 *.keystore
 *.jks
 
+# Android Native artifacts & cache
+android-native/.gradle/
+android-native/.kotlin/
+android-native/local.properties
+android-native/build/
+android-native/app/build/
+android-native/captures/
+
 # Environment
 .env
 .env.local
@@ -32,3 +40,9 @@ dist/
 scripts/create-mock-users.mjs
 scripts/mock-users.sql
 
+# Scratch & local temporary files
+inspect_*.py
+extract_tables_figures.py
+pdf_summary.txt
+reference_munim_blueprint.md
+test_img.typ

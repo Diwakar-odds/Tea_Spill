@@ -38,13 +38,40 @@ const REACTIONS = [
 ];
 
 export const ALIASES_ADJECTIVES = [
-  "Shadow","Midnight","Phantom","Silent","Cosmic","Neon","Velvet","Electric",
-  "Mystic","Crystal","Stealth","Golden","Silver","Crimson","Azure","Frosty",
-  "Thunder","Wild","Secret","Dark","Pixel","Turbo","Lucky","Chill","Savage"
+  "Dank","Based","Sus","Yeet","Salty","Ghosted","Delulu","Chaotic","Cursed","Giga",
+  "Sigma","Vibin","Bussin","Goated","Savage","Toxic","Feral","Lowkey","Highkey","TouchGrass",
+  "Cringe","Edgy","Sweaty","Clueless","Wholesome","Sleepy","Hyper","Woke","Snoo","Glitchy",
+  "Cosmic","Turbo","Lost","Sly","Dumb","Epic","Chadly","Gamer","Alpha","Beta",
+  "Lazy","Sneaky","Spicy","Chill","Moody","Smug","Clumsy","Grumpy","Happy","Sad",
+  "Shiny", "Dark", "Wild", "Brave", "Cowardly", "Loyal", "Fierce", "Gentle", "Rough", "Smooth",
+  "Awkward", "Slick", "Frosty", "Fiery", "Shadowy", "Neon", "Retro", "Funky", "Groovy", "Trippy",
+  "Mad", "Glad", "Rad", "Bad", "Good", "Great", "Awesome", "Terrible", "Horrible", "Fantastic",
+  "Boujee", "Flex", "Lit", "Mid", "Shook", "Snack", "Thirsty", "Trash", "Wavy", "Yass", 
+  "Zesty", "Sassy", "Classy", "Trashy", "Flashy", "Bashful", "Dashing", "Smashing",
+  "Quiet", "Loud", "Silent", "Noisy", "Fast", "Slow", "Quick", "Sluggish", "Brisk", "Tardy",
+  "Giant", "Tiny", "Huge", "Small", "Large", "Mini", "Micro", "Macro", "Mega",
+  "Red", "Blue", "Green", "Yellow", "Purple", "Orange", "Pink", "Black", "White", "Gray",
+  "Iron", "Golden", "Silver", "Bronze", "Copper", "Steel", "Wooden", "Stone", "Plastic", "Glass",
+  "Bitter", "Sweet", "Sour", "Salty", "Savory", "Spicy", "Bland", "Tasteless", "Delicious", "Disgusting",
+  "Ancient", "Modern", "Future", "Past", "Present", "New", "Old", "Young", "Aged", "Timeless",
+  "Magic", "Muggle", "Wizardly", "Witchy", "Enchanted", "Cursed", "Blessed", "Divine", "Unholy", "Sacred"
 ];
 export const ALIASES_NOUNS = [
-  "Chai","Ghost","Panther","Ninja","Phoenix","Tiger","Falcon","Cobra","Raven",
-  "Wolf","Bear","Dragon","Eagle","Owl","Viper","Hawk","Fox","Lion","Shark","Storm"
+  "Goblin","Simp","Chad","Boomer","Zoomer","Normie","OP","MainCharacter","NPC","Stan",
+  "Throwaway","Troll","Lurker","Shitposter","Degenerate","Anon","Bruh","Wojak","Doomer","Pepe",
+  "Chungus","Doggo","Boi","NepoBaby","Hater","Panda","Ninja","Ghost","Pirate","Samurai",
+  "Cyborg","Wizard","King","Queen","Noob","Pro","Bot","Hacker","Alien","Monke",
+  "Avocado","Potato","Cat","Dog","Demon","Angel","Vampire","Zombie","Dragon","Unicorn",
+  "Taco", "Burrito", "Pizza", "Burger", "Noodle", "Sushi", "Boba", "Coffee", "Tea", "Juice",
+  "Knight", "Rogue", "Mage", "Cleric", "Paladin", "Ranger", "Bard", "Druid", "Monk", "Warlock",
+  "Penguin", "Dolphin", "Shark", "Whale", "Octopus", "Squid", "Crab", "Lobster", "Shrimp", "Clam",
+  "Lion", "Tiger", "Bear", "Wolf", "Fox", "Eagle", "Hawk", "Falcon", "Owl", "Raven",
+  "Car", "Truck", "Bike", "Boat", "Plane", "Train", "Rocket", "Ship", "Tank", "Jet",
+  "Rock", "Paper", "Scissors", "Spock", "Lizard", "Stone", "Wood", "Metal", "Glass",
+  "Sun", "Moon", "Star", "Planet", "Comet", "Asteroid", "Meteor", "Galaxy", "Nebula", "BlackHole",
+  "Mango", "Apple", "Banana", "Orange", "Grape", "Melon", "Berry", "Cherry", "Peach", "Plum",
+  "Phone", "Laptop", "Tablet", "Monitor", "Keyboard", "Mouse", "Speaker", "Mic", "Camera", "Screen",
+  "Sword", "Shield", "Bow", "Arrow", "Spear", "Axe", "Mace", "Dagger", "Staff", "Wand"
 ];
 export const ALIAS_EMOJIS = ["👻","🐱","🦊","🐺","🦅","🐍","🦉","🔮","⚡"," 🌙","🎭","🕶️","🥷","🐉","🦁"];
 

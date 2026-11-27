@@ -353,57 +353,165 @@ export const App = {
     const fileInput = document.getElementById('onboarding-id-file');
     const enterBtn = document.getElementById('onboarding-submit-verification');
     const dobError = document.getElementById('dob-error');
+    const errorBanner = document.getElementById('onboarding-error-banner');
+
+    // Populate college autocomplete suggestions from colleges.json
+    const datalist = document.getElementById('colleges-datalist');
+    if (datalist && datalist.children.length === 0) {
+      try {
+        const colleges = (typeof Storage !== 'undefined' && Storage.getColleges) ? Storage.getColleges() : [];
+        const frag = document.createDocumentFragment();
+        colleges.forEach(c => {
+          if (c && c.name) {
+            const opt = document.createElement('option');
+            opt.value = c.name;
+            frag.appendChild(opt);
+          }
+        });
+        datalist.appendChild(frag);
+      } catch (err) {
+        console.warn('[Onboarding] Failed to load colleges datalist:', err);
+      }
+    }
+
+    const validateInputs = () => {
+      const realName = (nameInput.value || '').trim();
+      const college = (collegeInput.value || '').trim();
+      const dept = (deptInput.value || '').trim();
+      const section = (sectionInput.value || '').trim();
+      const dobVal = dobInput.value;
+      const file = fileInput.files && fileInput.files[0];
+
+      // 1. Real Name: Letters, spaces, dots, apostrophes; min 3, max 50; no numbers/symbols
+      if (!realName) {
+        return { valid: false, message: 'Real Name is required.' };
+      }
+      if (!/^[a-zA-Z\s.']{3,50}$/.test(realName)) {
+        return { valid: false, message: 'Real Name must be 3-50 letters without numbers or special symbols.' };
+      }
+
+      // 2. College Name: Min 3 characters, must contain at least 2 letters
+      if (!college) {
+        return { valid: false, message: 'College Name is required.' };
+      }
+      if (college.length < 3 || !/[a-zA-Z]{2,}/.test(college)) {
+        return { valid: false, message: 'Please enter a valid College / University Name (min 3 characters).' };
+      }
+
+      // 3. Department: Min 2 characters
+      if (!dept) {
+        return { valid: false, message: 'Department is required.' };
+      }
+      if (dept.length < 2) {
+        return { valid: false, message: 'Please enter your Department / Branch (e.g. CSE, ECE).' };
+      }
+
+      // 4. Section / Year: Min 1 character
+      if (!section) {
+        return { valid: false, message: 'Section / Year is required (e.g. 2nd Year, Batch 2024).' };
+      }
+
+      // 5. DOB: Age between 13 and 50
+      if (!dobVal) {
+        return { valid: false, message: 'Date of Birth is required.' };
+      }
+      const dob = new Date(dobVal);
+      if (Number.isNaN(dob.getTime())) {
+        return { valid: false, message: 'Please select a valid Date of Birth.' };
+      }
+      const diffMs = Date.now() - dob.getTime();
+      const age = Math.abs(new Date(diffMs).getUTCFullYear() - 1970);
+      if (age < 13 || age > 50) {
+        return { valid: false, message: 'You must be between 13 and 50 years old to use Tea Spill.' };
+      }
+
+      // 6. ID File: Selected, image/*, <= 10MB
+      if (!file) {
+        return { valid: false, message: 'Please upload your College / School ID card photo.' };
+      }
+      if (!file.type || !file.type.startsWith('image/')) {
+        return { valid: false, message: 'Uploaded ID must be an image file (PNG, JPG, WEBP).' };
+      }
+      if (file.size > 10 * 1024 * 1024) {
+        return { valid: false, message: 'ID card file size must be less than 10MB.' };
+      }
+
+      return { valid: true, message: '' };
+    };
 
     const checkValidity = () => {
-      let valid = true;
-      dobError.style.display = 'none';
-      if (!nameInput.value.trim()) valid = false;
-      if (!collegeInput.value.trim()) valid = false;
-      if (!deptInput.value.trim()) valid = false;
-
-      if (!dobInput.value) { valid = false; }
-      else {
-        const dob = new Date(dobInput.value);
-        const diffMs = Date.now() - dob.getTime();
-        const age = Math.abs(new Date(diffMs).getUTCFullYear() - 1970);
-        if (age < 13) {
-          dobError.style.display = 'block';
-          valid = false;
+      const res = validateInputs();
+      enterBtn.disabled = !res.valid;
+      if (res.valid) {
+        if (errorBanner) {
+          errorBanner.style.display = 'none';
+          errorBanner.textContent = '';
         }
+        if (dobError) dobError.style.display = 'none';
       }
-      if (!fileInput.files || fileInput.files.length === 0) valid = false;
-      enterBtn.disabled = !valid;
     };
 
     nameInput.addEventListener('input', checkValidity);
     collegeInput.addEventListener('input', checkValidity);
     deptInput.addEventListener('input', checkValidity);
+    sectionInput.addEventListener('input', checkValidity);
     dobInput.addEventListener('change', checkValidity);
     fileInput.addEventListener('change', checkValidity);
 
     enterBtn.addEventListener('click', () => {
-      if (!enterBtn.disabled) this._completeOnboarding();
+      const res = validateInputs();
+      if (!res.valid) {
+        if (errorBanner) {
+          errorBanner.textContent = '⚠️ ' + res.message;
+          errorBanner.style.display = 'block';
+        }
+        enterBtn.disabled = true;
+        return;
+      }
+      this._completeOnboarding(validateInputs);
     });
   },
 
-  async _completeOnboarding() {
-    const nameInput = document.getElementById('onboarding-realname').value.trim();
-    const collegeInput = document.getElementById('onboarding-college').value.trim();
-    const deptInput = document.getElementById('onboarding-department').value.trim();
-    const sectionInput = document.getElementById('onboarding-section').value.trim();
-    
-    const fileInput = document.getElementById('onboarding-id-file');
+  async _completeOnboarding(validateInputsFn) {
+    const nameInput = document.getElementById('onboarding-realname');
+    const collegeInput = document.getElementById('onboarding-college');
+    const deptInput = document.getElementById('onboarding-department');
+    const sectionInput = document.getElementById('onboarding-section');
     const dobInput = document.getElementById('onboarding-dob');
+    const fileInput = document.getElementById('onboarding-id-file');
     const enterBtn = document.getElementById('onboarding-submit-verification');
-    const file = fileInput.files[0];
+    const errorBanner = document.getElementById('onboarding-error-banner');
 
-    enterBtn.innerHTML = 'Uploading... ☕';
+    if (typeof validateInputsFn === 'function') {
+      const res = validateInputsFn();
+      if (!res.valid) {
+        if (errorBanner) {
+          errorBanner.textContent = '⚠️ ' + res.message;
+          errorBanner.style.display = 'block';
+        }
+        enterBtn.disabled = true;
+        return;
+      }
+    }
+
+    if (errorBanner) {
+      errorBanner.style.display = 'none';
+      errorBanner.textContent = '';
+    }
+
+    const file = fileInput.files[0];
+    enterBtn.innerHTML = 'Uploading ID... ☕';
     enterBtn.disabled = true;
 
     // Upload ID
     const fileUrl = await API.uploadCollegeId(file);
     if (!fileUrl) {
-      alert("Failed to upload ID. Please try again.");
+      if (errorBanner) {
+        errorBanner.textContent = '❌ Failed to upload ID. Please verify the image file and network connection, then try again.';
+        errorBanner.style.display = 'block';
+      } else {
+        alert('Failed to upload ID. Please try again.');
+      }
       enterBtn.innerHTML = 'Submit for Verification →';
       enterBtn.disabled = false;
       return;
@@ -412,18 +520,36 @@ export const App = {
     enterBtn.innerHTML = 'Verifying... ✨';
     
     // Submit All Details
-    const success = await API.submitVerificationDetails(this.session.user.id, dobInput.value, fileUrl, nameInput, collegeInput, deptInput, sectionInput);
+    const result = await API.submitVerificationDetails(
+      this.session.user.id,
+      dobInput.value,
+      fileUrl,
+      nameInput.value.trim(),
+      collegeInput.value.trim(),
+      deptInput.value.trim(),
+      sectionInput.value.trim()
+    );
 
-    if (!success) {
+    const isSuccess = result && (result.ok === true || typeof result === 'string');
+    if (!isSuccess) {
+      const errorMsg = (result && result.error) ? result.error : 'Failed to submit verification details. Please try again.';
+      if (errorBanner) {
+        errorBanner.textContent = '❌ ' + errorMsg;
+        errorBanner.style.display = 'block';
+      } else {
+        alert(errorMsg);
+      }
       enterBtn.innerHTML = 'Submit for Verification →';
       enterBtn.disabled = false;
       return;
     }
 
+    const assignedStatus = (result && result.status) ? result.status : (typeof result === 'string' ? result : 'pending');
+
     // Cross-Device Sync Fix: Force push the freshly generated local alias to the Cloud!
     const localProfile = await Storage.getUser();
-    localProfile.collegeName = collegeInput;
-    localProfile.department = deptInput;
+    localProfile.collegeName = collegeInput.value.trim();
+    localProfile.department = deptInput.value.trim();
     Storage.saveUser(localProfile);
 
     localStorage.setItem('ts_onboarded', '1');
@@ -435,7 +561,7 @@ export const App = {
 
     // Show the app
     setTimeout(() => {
-      this._enterApp(typeof success === 'string' ? success : 'pending');
+      this._enterApp(assignedStatus);
     }, 500);
   },
 
@@ -762,19 +888,6 @@ export const App = {
       if (spillCard && !e.target.closest('button, .post-action-row, .reaction-picker, .post-more-menu, a')) {
         if (typeof Feed !== 'undefined') {
           Feed.selectReaction(e, spillCard.dataset.spillId, 'sip');
-          
-          const pop = document.createElement('div');
-          pop.textContent = '☕';
-          pop.style.position = 'fixed';
-          pop.style.left = `${e.clientX}px`;
-          pop.style.top = `${e.clientY}px`;
-          pop.style.transform = 'translate(-50%, -50%)';
-          pop.style.fontSize = '3rem';
-          pop.style.zIndex = '9999';
-          pop.style.pointerEvents = 'none';
-          pop.style.animation = 'floatUp 0.8s ease-out forwards';
-          document.body.appendChild(pop);
-          setTimeout(() => pop.remove(), 800);
         }
       }
     });

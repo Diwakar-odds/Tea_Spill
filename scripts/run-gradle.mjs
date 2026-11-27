@@ -20,6 +20,14 @@ function findJdk21Home() {
     candidates.push(process.env.JAVA_HOME);
   }
 
+  const standardStudioJbr = [
+    'C:\\Program Files\\Android\\Android Studio\\jbr',
+    'C:\\Program Files\\Android\\Android Studio\\jre',
+    path.join(process.env.LOCALAPPDATA || '', 'Programs', 'Android Studio', 'jbr'),
+    '/Applications/Android Studio.app/Contents/jbr/Contents/Home'
+  ];
+  candidates.push(...standardStudioJbr.filter(Boolean));
+
   for (const candidate of candidates) {
     const javaExe =
       process.platform === 'win32'
@@ -101,6 +109,23 @@ if ((result.status ?? 1) !== 0 && isReleaseTask) {
 if (result.error) {
   console.error(`[mobile-build] Failed to execute Gradle: ${result.error.message}`);
   process.exit(1);
+}
+
+if ((result.status ?? 1) === 0 && isReleaseTask) {
+  const releaseDir = path.join(androidDir, 'app', 'build', 'outputs', 'apk', 'release');
+  const universalApk = path.join(releaseDir, 'app-universal-release.apk');
+  const fallbackApk = path.join(releaseDir, 'app-release.apk');
+  const sourceApk = fs.existsSync(universalApk) ? universalApk : (fs.existsSync(fallbackApk) ? fallbackApk : null);
+
+  if (sourceApk) {
+    const rootApk = path.join(process.cwd(), 'TeaSpill.apk');
+    const rootSignedApk = path.join(process.cwd(), 'TeaSpill-release-signed.apk');
+    fs.copyFileSync(sourceApk, rootApk);
+    fs.copyFileSync(sourceApk, rootSignedApk);
+    console.log(`[mobile-build] ✅ Signed Release APK generated and copied to:`);
+    console.log(`  -> ${rootApk} (${(fs.statSync(rootApk).size / (1024 * 1024)).toFixed(2)} MB)`);
+    console.log(`  -> ${rootSignedApk}`);
+  }
 }
 
 process.exit(result.status ?? 1);
