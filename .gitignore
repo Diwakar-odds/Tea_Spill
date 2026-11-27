@@ -11,7 +11,6 @@ desktop.ini
 
 # Node (if added later)
 node_modules/
-package-lock.json
 
 # Capacitor / Android artifacts
 dist-mobile/

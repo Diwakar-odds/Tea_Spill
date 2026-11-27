@@ -28,5 +28,4 @@ fi
 echo "[netlify-build] runtime-config.js generated."
 
 echo "[netlify-build] Running Vite build..."
-npm install
 npm run build
